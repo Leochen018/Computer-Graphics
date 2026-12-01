@@ -13,13 +13,52 @@ struct PRIM_VERTEX
 	Vec3 position;
 	Color colour;
 };
+struct alignas (16) ConstantBuffer
+{
+	float time;
+};
+
+
+class Timer
+{
+private:
+	LARGE_INTEGER freq;   // Frequency of the performance counter
+	LARGE_INTEGER start;  // Starting time
+
+public:
+	// Constructor that initializes the frequency
+	Timer()
+	{
+		QueryPerformanceFrequency(&freq);
+		reset();
+	}
+
+	// Resets the timer
+	void reset()
+	{
+		QueryPerformanceCounter(&start);
+	}
+
+	// Returns the elapsed time since the last reset in seconds. Note this should only be called once per frame as it resets the timer.
+	float dt()
+	{
+		LARGE_INTEGER cur;
+		QueryPerformanceCounter(&cur);
+		float value = static_cast<float>(cur.QuadPart - start.QuadPart) / freq.QuadPart;
+		reset();
+		return value;
+	}
+};
+
+
+
 
 class ScreenSpaceTriangle
 {
 public:
 	ID3D12Resource* vertexBuffer;
 	D3D12_VERTEX_BUFFER_VIEW vbView;
-	D3D12_INPUT_ELEMENT_DESC inputLayout[2];
+	D3D12_INPUT_ELEMENT_DESC inputLayout[4];
 	D3D12_INPUT_LAYOUT_DESC inputLayoutDesc;
 
 
@@ -39,7 +78,11 @@ public:
 		D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 };
 		inputLayout[1] = { "COLOUR" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT ,
 		D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 };
-		inputLayoutDesc.NumElements = 2;
+		inputLayout[2] = { "TANGENT" , 0, DXGI_FORMAT_R32G32B32A32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT ,
+		D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 };
+		inputLayout[3] = { "TEXCOORD" , 0, DXGI_FORMAT_R32G32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT ,
+		D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 };
+		inputLayoutDesc.NumElements = 4;
 		inputLayoutDesc.pInputElementDescs = inputLayout;
 	}
 	void init(Core* core, void* vertices, int vertexSizeInBytes, int numVertices)
@@ -125,6 +168,197 @@ public:
 	}
 };
 
+struct STATIC_VERTEX
+{
+	Vec3 pos;
+	Vec3 normal;
+	Vec4 tangent;
+	float tu;
+	float tv;
+};
+
+
+class VertexLayoutCache
+{
+public:
+
+
+	static const D3D12_INPUT_LAYOUT_DESC& getStaticLayout() {
+		static const D3D12_INPUT_ELEMENT_DESC inputLayoutStatic[] = {
+		{ "POSITION" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT ,
+		D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+		{ "NORMAL" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT ,
+		D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+		{ "TANGENT" , 0, DXGI_FORMAT_R32G32B32A32_FLOAT , 0,
+		D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+		{ "TEXCOORD" , 0, DXGI_FORMAT_R32G32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT ,
+		D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+		};
+		static const D3D12_INPUT_LAYOUT_DESC desc = { inputLayoutStatic , 4 };
+		return desc;
+	}
+
+	void init(Core* core, void* vertices, int vertexSizeInBytes, int numVertices,
+		unsigned int* indices, int numIndices)
+	{
+
+	}
+
+};
+
+class Mesh
+{
+public:
+	ID3D12Resource* vertexBuffer;
+	ID3D12Resource* indexBuffer;
+	D3D12_VERTEX_BUFFER_VIEW vbView;
+	D3D12_INDEX_BUFFER_VIEW ibView;
+	D3D12_INPUT_LAYOUT_DESC inputLayoutDesc;
+	unsigned int numMeshIndices;
+
+	void init(Core* core, void* vertices, int vertexSizeInBytes, int numVertices,
+		unsigned int* indices, int numIndices)
+	{
+
+
+		D3D12_HEAP_PROPERTIES heapprops = {};
+		heapprops.Type = D3D12_HEAP_TYPE_DEFAULT;
+		heapprops.CreationNodeMask = 1;
+		heapprops.VisibleNodeMask = 1;
+
+
+		D3D12_RESOURCE_DESC vbDesc = {};
+		vbDesc.Width = numVertices * vertexSizeInBytes;
+		vbDesc.Height = 1;
+		vbDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+		vbDesc.DepthOrArraySize = 1;
+		vbDesc.MipLevels = 1;
+		vbDesc.SampleDesc.Count = 1;
+		vbDesc.SampleDesc.Quality = 0;
+		vbDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+
+
+		D3D12_RESOURCE_DESC ibDesc;
+		memset(&ibDesc, 0, sizeof(D3D12_RESOURCE_DESC));
+		ibDesc.Width = numIndices * sizeof(unsigned int);
+		ibDesc.Height = 1;
+		ibDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+		ibDesc.DepthOrArraySize = 1;
+		ibDesc.MipLevels = 1;
+		ibDesc.SampleDesc.Count = 1;
+		ibDesc.SampleDesc.Quality = 0;
+		ibDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+		HRESULT hr = core->device->CreateCommittedResource(&heapprops, D3D12_HEAP_FLAG_NONE, &ibDesc,
+			D3D12_RESOURCE_STATE_COMMON, NULL, IID_PPV_ARGS(&indexBuffer));
+		core->uploadResource(indexBuffer, indices, numIndices * sizeof(unsigned int),
+			D3D12_RESOURCE_STATE_INDEX_BUFFER);
+
+		ibView.BufferLocation = indexBuffer->GetGPUVirtualAddress();
+		ibView.Format = DXGI_FORMAT_R32_UINT;
+		ibView.SizeInBytes = numIndices * sizeof(unsigned int);
+		numMeshIndices = numIndices;
+	}
+	void init(Core* core, std::vector <STATIC_VERTEX > vertices, std::vector <unsigned int > indices)
+	{
+		init(core, &vertices[0], sizeof(STATIC_VERTEX), vertices.size(), &indices[0], indices.size());
+		inputLayoutDesc = VertexLayoutCache::getStaticLayout();
+	}
+
+	void draw(Core* core)
+	{
+		core->getCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+		core->getCommandList()->IASetVertexBuffers(0, 1, &vbView);
+		core->getCommandList()->IASetIndexBuffer(&ibView);
+		core->getCommandList()->DrawIndexedInstanced(numMeshIndices, 1, 0, 0, 0);
+	}
+};
+
+class Plane
+{
+public:
+	Mesh mesh;
+	ID3DBlob* vertexShader;
+	ID3DBlob* pixelShader;
+	PSOManager psos;
+	ScreenSpaceTriangle prim;
+	STATIC_VERTEX addVertex(Vec3 p, Vec3 n, float tu, float tv)
+	{
+		STATIC_VERTEX v;
+		v.pos = p;
+		v.normal = n;
+		v.tangent = Vec4(0, 0, 0, 1.0f); // For now
+		v.tu = tu;
+		v.tv = tv;
+		return v;
+	}
+	void init(Core* core) {
+		std::vector <STATIC_VERTEX > vertices;
+		vertices.push_back(addVertex(Vec3(-15, 0, -15), Vec3(0, 1, 0), 0, 0));
+		vertices.push_back(addVertex(Vec3(15, 0, -15), Vec3(0, 1, 0), 1, 0));
+		vertices.push_back(addVertex(Vec3(-15, 0, 15), Vec3(0, 1, 0), 0, 1));
+		vertices.push_back(addVertex(Vec3(15, 0, 15), Vec3(0, 1, 0), 1, 1));
+		std::vector <unsigned int > indices;
+		indices.push_back(2); indices.push_back(1); indices.push_back(0);
+		indices.push_back(1); indices.push_back(2); indices.push_back(3);
+		mesh.init(core, vertices, indices);
+	}
+	std::string file(std::string filename)
+	{
+		std::ifstream file(filename);
+		std::stringstream buffer;
+		buffer << file.rdbuf();
+		return buffer.str();
+	}
+	void shader()
+	{
+		std::string vertexShaderStr = file("vertex_shader.txt");
+		std::string pixelShaderStr = file("pixel_shader_2.txt");
+		ID3DBlob* status;
+		HRESULT hr = D3DCompile(vertexShaderStr.c_str(), strlen(vertexShaderStr.c_str()), NULL,
+			NULL, NULL, "VS", "vs_5_0", 0, 0, &vertexShader, &status);
+
+		hr = D3DCompile(pixelShaderStr.c_str(), strlen(pixelShaderStr.c_str()), NULL, NULL,
+			NULL, "PS", "ps_5_0", 0, 0, &pixelShader, &status);
+
+		if (FAILED(hr))
+		{
+			MessageBoxA(NULL, (char*)status->GetBufferPointer(), "Shader Compile Error", 0);
+			exit(0);
+		}
+	}
+	void init(Core * core)
+	{
+
+		std::vector <STATIC_VERTEX > vertices;
+		vertices.push_back(addVertex(Vec3(-15, 0, -15), Vec3(0, 1, 0), 0, 0));
+		vertices.push_back(addVertex(Vec3(15, 0, -15), Vec3(0, 1, 0), 1, 0));
+		vertices.push_back(addVertex(Vec3(-15, 0, 15), Vec3(0, 1, 0), 0, 1));
+		vertices.push_back(addVertex(Vec3(15, 0, 15), Vec3(0, 1, 0), 1, 1));
+		std::vector <unsigned int > indices;
+		indices.push_back(2); indices.push_back(1); indices.push_back(0);
+		indices.push_back(1); indices.push_back(2); indices.push_back(3);
+		mesh.init(core, vertices, indices);
+		psos.createPSO(core, "Triangle", vertexShader, pixelShader, prim.inputLayoutDesc);
+
+		shaders ->updateConstantVS(" StaticModel ", " staticMeshBuffer ", "W", &planeWorld);
+		shaders->updateConstantVS(" StaticModel ", " staticMeshBuffer ", "VP", &vp);
+
+	}
+		
+
+	
+};
+
+STATIC_VERTEX addVertex(Vec3 p, Vec3 n, float tu, float tv)
+{
+	STATIC_VERTEX v;
+	v.pos = p;
+	v.normal = n;
+	v.tangent = Vec4(0, 0, 0, 1.0f); // For now
+	v.tu = tu;
+	v.tv = tv;
+	return v;
+}
 
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow)
 {
@@ -137,9 +371,14 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	ScreenPrim p;
 	p.init(&core);
 
+	ConstantBuffer constBufferCPU;
+	constBufferCPU.time = 0;
 	while (true)
 	{
-
+		//need gamesengineeringbase.h deltatime
+		Timer timer;
+		float dt = timer.dt();
+		constBufferCPU.time += dt;
 		window.processMessages();
 
 		core.beginFrame();
