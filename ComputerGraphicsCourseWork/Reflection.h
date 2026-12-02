@@ -1,6 +1,10 @@
 #pragma once
+#include "Core.h"
+#include <d3d12shader.h>          // ID3D12ShaderReflection
+#pragma comment(lib, "dxguid.lib") // needed for IID_PPV_ARGS on the reflection interface
 #include <string>
 #include <map>
+#include <vector>
 
 struct ConstantBufferVariable
 {
@@ -13,45 +17,22 @@ class ConstantBuffer
 public:
 	std::string name;
 	std::map<std::string, ConstantBufferVariable > constantBufferData;
-
-	ID3D12ShaderReflection* reflection;
-	D3DReflect(shader->GetBufferPointer(), shader - > GetBufferSize(), IID_PPV_ARGS(&reflection));
-	D3D12_SHADER_DESC desc;
-	reflection->GetDesc(&desc);
-
 	ID3D12Resource* constantBuffer;
 	unsigned char* buffer;
 	unsigned int cbSizeInBytes;
 	unsigned int maxDrawCalls;
 	unsigned int offsetIndex;
 
-	for (int i = 0; i < desc.ConstantBuffers; i++)
-	{
-		ConstantBuffer buffer;
-		ID3D12ShaderReflectionConstantBuffer* constantBuffer = reflection - > GetConstantBufferByIndex(i);
-		D3D12_SHADER_BUFFER_DESC cbDesc;
-		constantBuffer - > GetDesc(&cbDesc);
-		buffer.name = cbDesc.Name;
-		unsigned int totalSize = 0;
-		for (int j = 0; j < cbDesc.Variables; j++)
-		{
-			ID3D12ShaderReflectionVariable* var = constantBuffer - > GetVariableByIndex(n);
-			D3D12_SHADER_VARIABLE_DESC vDesc;
-			var->GetDesc(&vDesc);
-			ConstantBufferVariable bufferVariable;
-			bufferVariable.offset = vDesc.StartOffset;
-			bufferVariable.size = vDesc.Size;
-			buffer.constantBufferData.insert({ vDesc.Name , bufferVariable });
-			totalSize += bufferVariable.size;
-		}
 
-	}
+
+
+
 
 	void init(Core* core, unsigned int sizeInBytes, unsigned int _maxDrawCalls = 1024)
 	{
 		cbSizeInBytes = (sizeInBytes + 255) & ~255;
+		maxDrawCalls = _maxDrawCalls;
 		unsigned int cbSizeInBytesAligned = cbSizeInBytes * maxDrawCalls;
-		numInstances = _ maxDrawCalls;
 		offsetIndex = 0;
 		HRESULT hr;
 		D3D12_HEAP_PROPERTIES heapprops = {};
@@ -67,9 +48,9 @@ public:
 		cbDesc.SampleDesc.Count = 1;
 		cbDesc.SampleDesc.Quality = 0;
 		cbDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-		core - > device - > CreateCommittedResource(&heapprops, D3D12_HEAP_FLAG_NONE, &cbDesc, D3D12_RESOURCE_STATE_GENERIC_READ, NULL,
+		core->device->CreateCommittedResource(&heapprops, D3D12_HEAP_FLAG_NONE, &cbDesc, D3D12_RESOURCE_STATE_GENERIC_READ, NULL,
 			IID_PPV_ARGS(&constantBuffer));
-		constantBuffer - > Map(0, NULL, (void**)&buffer);
+		constantBuffer->Map(0, NULL, (void**)&buffer);
 	}
 
 	void update(std::string name, void* data)
@@ -91,17 +72,62 @@ public:
 			offsetIndex = 0;
 		}
 	}
-	void apply(Core* core)
-	{
-		for (int i = 0; i < vsConstantBuffers.size(); i++)
-		{
-			core - > getCommandList()->SetGraphicsRootConstantBufferView(0, vsConstantBuffers[i].getGPUAddress());
-			vsConstantBuffers[i].next();
-		}
-		for (int i = 0; i < psConstantBuffers.size(); i++)
-		{
-			core - > getCommandList()->SetGraphicsRootConstantBufferView(1, psConstantBuffers[i].getGPUAddress());
-			psConstantBuffers[i].next();
-		}
-	}
+
+
 };
+class Shader
+{
+	public:
+		std::vector<ConstantBuffer> vsConstantBuffers;
+		std::vector<ConstantBuffer> psConstantBuffers;
+
+		void reflect(Core* core, ID3DBlob* shader, std::vector<ConstantBuffer>& buffers)
+		{
+			ID3D12ShaderReflection* reflection;
+			D3DReflect(shader->GetBufferPointer(), shader->GetBufferSize(), IID_PPV_ARGS(&reflection));
+			D3D12_SHADER_DESC desc;
+			reflection->GetDesc(&desc);
+
+			for (int i = 0; i < desc.ConstantBuffers; i++)
+			{
+				ConstantBuffer buffer;
+				ID3D12ShaderReflectionConstantBuffer* constantBuffer = reflection->GetConstantBufferByIndex(i);
+				D3D12_SHADER_BUFFER_DESC cbDesc;
+				constantBuffer->GetDesc(&cbDesc);
+				buffer.name = cbDesc.Name;
+				unsigned int totalSize = 0;
+				for (int j = 0; j < cbDesc.Variables; j++)
+				{
+					ID3D12ShaderReflectionVariable* var = constantBuffer->GetVariableByIndex(j);
+					D3D12_SHADER_VARIABLE_DESC vDesc;
+					var->GetDesc(&vDesc);
+					ConstantBufferVariable bufferVariable;
+					bufferVariable.offset = vDesc.StartOffset;
+					bufferVariable.size = vDesc.Size;
+					buffer.constantBufferData.insert({ vDesc.Name , bufferVariable });
+					totalSize += bufferVariable.size;
+				}
+				buffer.init(core, totalSize);
+				buffers.push_back(buffer);
+
+			}
+		
+
+		}
+
+		void apply(Core* core)
+		{
+			for (int i = 0; i < vsConstantBuffers.size(); i++)
+			{
+				core->getCommandList()->SetGraphicsRootConstantBufferView(0, vsConstantBuffers[i].getGPUAddress());
+				vsConstantBuffers[i].next();
+			}
+			for (int i = 0; i < psConstantBuffers.size(); i++)
+			{
+				core->getCommandList()->SetGraphicsRootConstantBufferView(1, psConstantBuffers[i].getGPUAddress());
+				psConstantBuffers[i].next();
+			}
+		}
+
+};
+
