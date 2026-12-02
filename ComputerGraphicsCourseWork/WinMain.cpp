@@ -1,3 +1,4 @@
+#define _USE_MATH_DEFINES
 #include "Window.h"
 #include "Core.h"
 #include "Math.h"
@@ -168,10 +169,11 @@ public:
 		psos.createPSO(core, "Triangle", vertexShader, pixelShader, prim.inputLayoutDesc);
 
 	}
-	void draw(Core* core, float time) {
+	void draw(Core* core, float time, Vec4* lights) {
 		core->beginRenderPass();
 		psos.bind(core, "Triangle");
 		shader.psConstantBuffers[0].update("time", &time);
+		shader.psConstantBuffers[0].update("lights", lights);
 		shader.apply(core);
 		prim.draw(core);
 	}
@@ -386,6 +388,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	constBufferCPU.time = 0;
 	*/
 	float time = 0;
+	Vec4 lights[4];
 
 	//need gamesengineeringbase.h deltatime
 	Timer timer;
@@ -394,6 +397,13 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		float dt = timer.dt();
 		//constBufferCPU.time += dt;
 		time += dt;
+		for (int i = 0; i < 4; i++)
+		{
+			float angle = time + (i * (float)M_PI / 2.0f);
+			lights[i] = Vec4(1024 / 2.0f + (cosf(angle) * (1024 * 0.3f)),
+				1024 / 2.0f + (sinf(angle) * (1024 * 0.3f)),
+				0, 0);
+		}
 		window.processMessages();
 
 		core.beginFrame();
@@ -403,7 +413,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 			break;
 		}
 		core.beginRenderPass();
-		p.draw(&core, time);
+		p.draw(&core, time, lights);
 		core.finishFrame();
 
 		core.flushGraphicsQueue();
