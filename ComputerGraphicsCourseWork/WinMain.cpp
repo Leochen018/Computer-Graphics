@@ -3,6 +3,7 @@
 #include "Math.h"
 #include <fstream >
 #include <sstream >
+#include "Reflection.h"
 
 extern "C" {
 	_declspec (dllexport) DWORD NvOptimusEnablement = 0x00000001;
@@ -13,11 +14,12 @@ struct PRIM_VERTEX
 	Vec3 position;
 	Color colour;
 };
+/*
 struct alignas (16) ConstantBuffer
 {
 	float time;
 };
-
+*/
 
 class Timer
 {
@@ -133,6 +135,7 @@ public:
 	ID3DBlob* pixelShader;
 	PSOManager psos;
 	ScreenSpaceTriangle prim;
+	Shader shader;
 	std::string file(std::string filename)
 	{
 		std::ifstream file(filename);
@@ -142,8 +145,8 @@ public:
 	}
 	void init(Core *core)
 	{
-		std::string vertexShaderStr = file("vertex_shader.txt");
-		std::string pixelShaderStr = file("pixel_shader.txt");
+		std::string vertexShaderStr = file("triangle_vertex_shader.txt");
+		std::string pixelShaderStr = file("triangle_pixel_shader.txt");
 		ID3DBlob* status;
 		HRESULT hr = D3DCompile(vertexShaderStr.c_str(), strlen(vertexShaderStr.c_str()), NULL,
 			NULL, NULL, "VS", "vs_5_0", 0, 0, &vertexShader, &status);
@@ -154,16 +157,22 @@ public:
 		if (FAILED(hr))
 		{
 			MessageBoxA(NULL, (char*)status->GetBufferPointer(), "Shader Compile Error", 0);
+
 			exit(0);
 		}
+
+		shader.reflect(core, vertexShader, shader.vsConstantBuffers);
+		shader.reflect(core, pixelShader, shader.psConstantBuffers);
 
 		prim.init(core);
 		psos.createPSO(core, "Triangle", vertexShader, pixelShader, prim.inputLayoutDesc);
 
 	}
-	void draw(Core* core) {
+	void draw(Core* core, float time) {
 		core->beginRenderPass();
 		psos.bind(core, "Triangle");
+		shader.psConstantBuffers[0].update("time", &time);
+		shader.apply(core);
 		prim.draw(core);
 	}
 };
@@ -272,7 +281,7 @@ public:
 		core->getCommandList()->DrawIndexedInstanced(numMeshIndices, 1, 0, 0, 0);
 	}
 };
-
+/*
 class Plane
 {
 public:
@@ -312,7 +321,7 @@ public:
 	void shader()
 	{
 		std::string vertexShaderStr = file("vertex_shader.txt");
-		std::string pixelShaderStr = file("pixel_shader_2.txt");
+		std::string pixelShaderStr = file("pixel_shader.txt");
 		ID3DBlob* status;
 		HRESULT hr = D3DCompile(vertexShaderStr.c_str(), strlen(vertexShaderStr.c_str()), NULL,
 			NULL, NULL, "VS", "vs_5_0", 0, 0, &vertexShader, &status);
@@ -340,7 +349,7 @@ public:
 		mesh.init(core, vertices, indices);
 		psos.createPSO(core, "Triangle", vertexShader, pixelShader, prim.inputLayoutDesc);
 
-		shaders ->updateConstantVS(" StaticModel ", " staticMeshBuffer ", "W", &planeWorld);
+		shaders->updateConstantVS(" StaticModel ", " staticMeshBuffer ", "W", &planeWorld);
 		shaders->updateConstantVS(" StaticModel ", " staticMeshBuffer ", "VP", &vp);
 
 	}
@@ -348,6 +357,7 @@ public:
 
 	
 };
+*/
 
 STATIC_VERTEX addVertex(Vec3 p, Vec3 n, float tu, float tv)
 {
@@ -371,14 +381,19 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	ScreenPrim p;
 	p.init(&core);
 
+	/*
 	ConstantBuffer constBufferCPU;
 	constBufferCPU.time = 0;
+	*/
+	float time = 0;
+
+	//need gamesengineeringbase.h deltatime
+	Timer timer;
 	while (true)
 	{
-		//need gamesengineeringbase.h deltatime
-		Timer timer;
 		float dt = timer.dt();
-		constBufferCPU.time += dt;
+		//constBufferCPU.time += dt;
+		time += dt;
 		window.processMessages();
 
 		core.beginFrame();
@@ -388,11 +403,12 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 			break;
 		}
 		core.beginRenderPass();
-		p.draw(&core);
+		p.draw(&core, time);
 		core.finishFrame();
 
 		core.flushGraphicsQueue();
 	}
+	return 0;
 
 }
 
