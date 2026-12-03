@@ -376,7 +376,6 @@ public:
 		flushGraphicsQueue();
 		uploadBuffer->Release();
 
-
 	}
 };
 

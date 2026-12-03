@@ -15,12 +15,6 @@ struct PRIM_VERTEX
 	Vec3 position;
 	Color colour;
 };
-/*
-struct alignas (16) ConstantBuffer
-{
-	float time;
-};
-*/
 
 class Timer
 {
@@ -52,9 +46,6 @@ public:
 		return value;
 	}
 };
-
-
-
 
 class ScreenSpaceTriangle
 {
@@ -116,10 +107,7 @@ public:
 		vbView.StrideInBytes = vertexSizeInBytes;
 		vbView.SizeInBytes = numVertices * vertexSizeInBytes;
 
-
 	}
-
-
 
 	void draw(Core* core)
 	{
@@ -230,8 +218,6 @@ public:
 	void init(Core* core, void* vertices, int vertexSizeInBytes, int numVertices,
 		unsigned int* indices, int numIndices)
 	{
-
-
 		D3D12_HEAP_PROPERTIES heapprops = {};
 		heapprops.Type = D3D12_HEAP_TYPE_DEFAULT;
 		heapprops.CreationNodeMask = 1;
@@ -247,7 +233,15 @@ public:
 		vbDesc.SampleDesc.Count = 1;
 		vbDesc.SampleDesc.Quality = 0;
 		vbDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+		HRESULT hr;
+		hr = core->device->CreateCommittedResource(&heapprops, D3D12_HEAP_FLAG_NONE, &vbDesc,
+			D3D12_RESOURCE_STATE_COMMON, NULL, IID_PPV_ARGS(&vertexBuffer));
+		core->uploadResource(vertexBuffer, vertices, numVertices * vertexSizeInBytes,
+			D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
 
+		vbView.BufferLocation = vertexBuffer->GetGPUVirtualAddress();
+		vbView.StrideInBytes = vertexSizeInBytes;
+		vbView.SizeInBytes = numVertices * vertexSizeInBytes;
 
 		D3D12_RESOURCE_DESC ibDesc;
 		memset(&ibDesc, 0, sizeof(D3D12_RESOURCE_DESC));
@@ -259,7 +253,7 @@ public:
 		ibDesc.SampleDesc.Count = 1;
 		ibDesc.SampleDesc.Quality = 0;
 		ibDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-		HRESULT hr = core->device->CreateCommittedResource(&heapprops, D3D12_HEAP_FLAG_NONE, &ibDesc,
+		hr = core->device->CreateCommittedResource(&heapprops, D3D12_HEAP_FLAG_NONE, &ibDesc,
 			D3D12_RESOURCE_STATE_COMMON, NULL, IID_PPV_ARGS(&indexBuffer));
 		core->uploadResource(indexBuffer, indices, numIndices * sizeof(unsigned int),
 			D3D12_RESOURCE_STATE_INDEX_BUFFER);
@@ -283,7 +277,12 @@ public:
 		core->getCommandList()->DrawIndexedInstanced(numMeshIndices, 1, 0, 0, 0);
 	}
 };
-/*
+
+struct alignas(16) StaticMeshBuffer
+{
+	Matrix W;
+	Matrix VP;
+};
 class Plane
 {
 public:
@@ -291,7 +290,10 @@ public:
 	ID3DBlob* vertexShader;
 	ID3DBlob* pixelShader;
 	PSOManager psos;
+	ConstantBuffer constantBuffer;
 	ScreenSpaceTriangle prim;
+	Shader shader;
+
 	STATIC_VERTEX addVertex(Vec3 p, Vec3 n, float tu, float tv)
 	{
 		STATIC_VERTEX v;
@@ -302,17 +304,6 @@ public:
 		v.tv = tv;
 		return v;
 	}
-	void init(Core* core) {
-		std::vector <STATIC_VERTEX > vertices;
-		vertices.push_back(addVertex(Vec3(-15, 0, -15), Vec3(0, 1, 0), 0, 0));
-		vertices.push_back(addVertex(Vec3(15, 0, -15), Vec3(0, 1, 0), 1, 0));
-		vertices.push_back(addVertex(Vec3(-15, 0, 15), Vec3(0, 1, 0), 0, 1));
-		vertices.push_back(addVertex(Vec3(15, 0, 15), Vec3(0, 1, 0), 1, 1));
-		std::vector <unsigned int > indices;
-		indices.push_back(2); indices.push_back(1); indices.push_back(0);
-		indices.push_back(1); indices.push_back(2); indices.push_back(3);
-		mesh.init(core, vertices, indices);
-	}
 	std::string file(std::string filename)
 	{
 		std::ifstream file(filename);
@@ -320,7 +311,8 @@ public:
 		buffer << file.rdbuf();
 		return buffer.str();
 	}
-	void shader()
+	void compileShader
+	()
 	{
 		std::string vertexShaderStr = file("vertex_shader.txt");
 		std::string pixelShaderStr = file("pixel_shader.txt");
@@ -349,17 +341,30 @@ public:
 		indices.push_back(2); indices.push_back(1); indices.push_back(0);
 		indices.push_back(1); indices.push_back(2); indices.push_back(3);
 		mesh.init(core, vertices, indices);
-		psos.createPSO(core, "Triangle", vertexShader, pixelShader, prim.inputLayoutDesc);
 
-		shaders->updateConstantVS(" StaticModel ", " staticMeshBuffer ", "W", &planeWorld);
-		shaders->updateConstantVS(" StaticModel ", " staticMeshBuffer ", "VP", &vp);
+		compileShader();
+		compileShader();
+		shader.reflect(core, vertexShader, shader.vsConstantBuffers);
+		shader.reflect(core, pixelShader, shader.psConstantBuffers);
+		psos.createPSO(core, "Plane", vertexShader, pixelShader, mesh.inputLayoutDesc);
+		constantBuffer.init(core, sizeof(StaticMeshBuffer), 2);
 
+		
+
+	}
+	void draw(Core* core, Matrix& world, Matrix& vp)
+	{
+		psos.bind(core, "Plane");
+		shader.vsConstantBuffers[0].update("W", &world);   // ← slide line 1
+		shader.vsConstantBuffers[0].update("VP", &vp);     // ← slide line 2
+		shader.apply(core);
+		mesh.draw(core);
 	}
 		
 
 	
 };
-*/
+
 
 STATIC_VERTEX addVertex(Vec3 p, Vec3 n, float tu, float tv)
 {
@@ -375,45 +380,45 @@ STATIC_VERTEX addVertex(Vec3 p, Vec3 n, float tu, float tv)
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow)
 {
 	Window window;
-	window.create(1024, 1024, "My Window");
-
 	Core core;
+	Timer timer; //need gamesengineeringbase.h deltatime
+	Mesh mesh;
+	StaticMeshBuffer cb;
+	Plane plane;
+
+	window.create(1024, 1024, "My Window");
 	core.init(window.hwnd, 1024, 1024);
+	plane.init(&core);
 
-	ScreenPrim p;
-	p.init(&core);
+	float time = 0.0f;
+	Matrix proj = Matrix::perspectiveProjMatrix(60, 1.0f, 100.0f, 0.1f);
 
-	/*
-	ConstantBuffer constBufferCPU;
-	constBufferCPU.time = 0;
-	*/
-	float time = 0;
-	Vec4 lights[4];
-
-	//need gamesengineeringbase.h deltatime
-	Timer timer;
 	while (true)
 	{
 		float dt = timer.dt();
-		//constBufferCPU.time += dt;
+		
 		time += dt;
-		for (int i = 0; i < 4; i++)
-		{
-			float angle = time + (i * (float)M_PI / 2.0f);
-			lights[i] = Vec4(1024 / 2.0f + (cosf(angle) * (1024 * 0.3f)),
-				1024 / 2.0f + (sinf(angle) * (1024 * 0.3f)),
-				0, 0);
-		}
-		window.processMessages();
-
+		
 		core.beginFrame();
-
+		window.processMessages();
+		
 		if (window.keys[VK_ESCAPE] == 1)
 		{
 			break;
 		}
+		
+	
 		core.beginRenderPass();
-		p.draw(&core, time, lights);
+		
+
+		Vec3 from = Vec3(25 * cos(time), 5, 25 * sinf(time)); // (circle radius, height, circle radius)
+		Matrix v = Matrix::lookAt(from, Vec3(0, 1, 0), Vec3(0, 1, 0));
+		Matrix planeW;
+		cb.W = planeW;
+		cb.VP = proj.Mul(v);
+		plane.draw(&core, planeW, cb.VP);
+
+
 		core.finishFrame();
 
 		core.flushGraphicsQueue();

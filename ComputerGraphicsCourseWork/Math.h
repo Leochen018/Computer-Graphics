@@ -235,26 +235,7 @@ private:
         return (data[0] * Det2(matrix2A)) - (data[1] * Det2(matrix2B)) + (data[2] * Det2(matrix2C));
     }
 
-    Matrix Mul(const Matrix& matrix) const {
-        Matrix ret;
-        ret.m[0] = m[0] * matrix.m[0] + m[1] * matrix.m[4] + m[2] * matrix.m[8] + m[3] * matrix.m[12];
-        ret.m[1] = m[0] * matrix.m[1] + m[1] * matrix.m[5] + m[2] * matrix.m[9] + m[3] * matrix.m[13];
-        ret.m[2] = m[0] * matrix.m[2] + m[1] * matrix.m[6] + m[2] * matrix.m[10] + m[3] * matrix.m[14];
-        ret.m[3] = m[0] * matrix.m[3] + m[1] * matrix.m[7] + m[2] * matrix.m[11] + m[3] * matrix.m[15];
-        ret.m[4] = m[4] * matrix.m[0] + m[5] * matrix.m[4] + m[6] * matrix.m[8] + m[7] * matrix.m[12];
-        ret.m[5] = m[4] * matrix.m[1] + m[5] * matrix.m[5] + m[6] * matrix.m[9] + m[7] * matrix.m[13];
-        ret.m[6] = m[4] * matrix.m[2] + m[5] * matrix.m[6] + m[6] * matrix.m[10] + m[7] * matrix.m[14];
-        ret.m[7] = m[4] * matrix.m[3] + m[5] * matrix.m[7] + m[6] * matrix.m[11] + m[7] * matrix.m[15];
-        ret.m[8] = m[8] * matrix.m[0] + m[9] * matrix.m[4] + m[10] * matrix.m[8] + m[11] * matrix.m[12];
-        ret.m[9] = m[8] * matrix.m[1] + m[9] * matrix.m[5] + m[10] * matrix.m[9] + m[11] * matrix.m[13];
-        ret.m[10] = m[8] * matrix.m[2] + m[9] * matrix.m[6] + m[10] * matrix.m[10] + m[11] * matrix.m[14];
-        ret.m[11] = m[8] * matrix.m[3] + m[9] * matrix.m[7] + m[10] * matrix.m[11] + m[11] * matrix.m[15];
-        ret.m[12] = m[12] * matrix.m[0] + m[13] * matrix.m[4] + m[14] * matrix.m[8] + m[15] * matrix.m[12];
-        ret.m[13] = m[12] * matrix.m[1] + m[13] * matrix.m[5] + m[14] * matrix.m[9] + m[15] * matrix.m[13];
-        ret.m[14] = m[12] * matrix.m[2] + m[13] * matrix.m[6] + m[14] * matrix.m[10] + m[15] * matrix.m[14];
-        ret.m[15] = m[12] * matrix.m[3] + m[13] * matrix.m[7] + m[14] * matrix.m[11] + m[15] * matrix.m[15];
-        return ret;
-    }
+ 
 
 public:
     union {
@@ -355,6 +336,7 @@ public:
 
         return scale;
     }
+   
 
     // Martix Operators
     static Matrix CreateBasis(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d) {
@@ -461,6 +443,26 @@ public:
             m[8] * vector.x + m[9] * vector.y + m[10] * vector.z
         );
     }
+    Matrix Mul(const Matrix& matrix) const {
+        Matrix ret;
+        ret.m[0] = m[0] * matrix.m[0] + m[1] * matrix.m[4] + m[2] * matrix.m[8] + m[3] * matrix.m[12];
+        ret.m[1] = m[0] * matrix.m[1] + m[1] * matrix.m[5] + m[2] * matrix.m[9] + m[3] * matrix.m[13];
+        ret.m[2] = m[0] * matrix.m[2] + m[1] * matrix.m[6] + m[2] * matrix.m[10] + m[3] * matrix.m[14];
+        ret.m[3] = m[0] * matrix.m[3] + m[1] * matrix.m[7] + m[2] * matrix.m[11] + m[3] * matrix.m[15];
+        ret.m[4] = m[4] * matrix.m[0] + m[5] * matrix.m[4] + m[6] * matrix.m[8] + m[7] * matrix.m[12];
+        ret.m[5] = m[4] * matrix.m[1] + m[5] * matrix.m[5] + m[6] * matrix.m[9] + m[7] * matrix.m[13];
+        ret.m[6] = m[4] * matrix.m[2] + m[5] * matrix.m[6] + m[6] * matrix.m[10] + m[7] * matrix.m[14];
+        ret.m[7] = m[4] * matrix.m[3] + m[5] * matrix.m[7] + m[6] * matrix.m[11] + m[7] * matrix.m[15];
+        ret.m[8] = m[8] * matrix.m[0] + m[9] * matrix.m[4] + m[10] * matrix.m[8] + m[11] * matrix.m[12];
+        ret.m[9] = m[8] * matrix.m[1] + m[9] * matrix.m[5] + m[10] * matrix.m[9] + m[11] * matrix.m[13];
+        ret.m[10] = m[8] * matrix.m[2] + m[9] * matrix.m[6] + m[10] * matrix.m[10] + m[11] * matrix.m[14];
+        ret.m[11] = m[8] * matrix.m[3] + m[9] * matrix.m[7] + m[10] * matrix.m[11] + m[11] * matrix.m[15];
+        ret.m[12] = m[12] * matrix.m[0] + m[13] * matrix.m[4] + m[14] * matrix.m[8] + m[15] * matrix.m[12];
+        ret.m[13] = m[12] * matrix.m[1] + m[13] * matrix.m[5] + m[14] * matrix.m[9] + m[15] * matrix.m[13];
+        ret.m[14] = m[12] * matrix.m[2] + m[13] * matrix.m[6] + m[14] * matrix.m[10] + m[15] * matrix.m[14];
+        ret.m[15] = m[12] * matrix.m[3] + m[13] * matrix.m[7] + m[14] * matrix.m[11] + m[15] * matrix.m[15];
+        return ret;
+    }
 
     // Operator Overload
     float& operator[](int index) {
@@ -480,20 +482,40 @@ public:
         return *this;
     }
 
-    //static Matrix perspectiveProjMatrix(float fovDegrees, float aspect, float farPlane, float nearPlane)
-    //{
+    static Matrix perspectiveProjMatrix(float fovDegrees, float aspect, float farPlane, float nearPlane)
+    {
 
-    //    float fovRadians = fovDegrees * M_PI / 180;
-    //    float t = tan(fovRadians / 2);
-    //    Matrix m(0.0f);
-    //    m[0] = 1 / (aspect * t);
-    //    m[5] = 1 / t;
-    //    m[10] = farPlane / (farPlane - nearPlane);
-    //    m[11] = (-farPlane * nearPlane) / (farPlane - nearPlane);
-    //    m[14] = 1;
-    //    return m;
+        float fovRadians = fovDegrees * (float)M_PI / 180.0f;
+        float t = tan(fovRadians / 2);
+        Matrix m(0.0f);
+        m[0] = 1 / (aspect * t);
+        m[5] = 1 / t;
+        m[10] = farPlane / (farPlane - nearPlane);
+        m[11] = (-farPlane * nearPlane) / (farPlane - nearPlane);
+        m[14] = 1;
+        return m;
 
-    //}
+    }
+    static Matrix lookAt(const Vec3& from, const Vec3& to, const Vec3& up) {
+        Vec3 dir = (to - from).Normalize();
+        Vec3 right = up.Cross(dir).Normalize();
+        Vec3 upP = dir.Cross(right);
+        Matrix m(0.0f);
+        m[0] = right.x;
+        m[1] = right.y;
+        m[2] = right.z;
+        m[3] = -from.Dot(right);
+        m[4] = upP.x;
+        m[5] = upP.y;
+        m[6] = upP.z;
+        m[7] = -from.Dot(upP);
+        m[8] = dir.x;
+        m[9] = dir.y;
+        m[10] = dir.z;
+        m[11] = -from.Dot(dir);
+        m[15] = 1;
+        return m;
+    }
 };
 
 class ShadingFrame {
