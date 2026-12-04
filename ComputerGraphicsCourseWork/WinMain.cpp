@@ -470,69 +470,156 @@ public:
 	}
 };
 
-
-
-
-int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow)
+class Sphere
 {
-	Window window;
-	Core core;
-	Timer timer; //need gamesengineeringbase.h deltatime
+public:
 	Mesh mesh;
-	Plane plane;
-	Cube cube;
+	ID3DBlob* vertexShader;
+	ID3DBlob* pixelShader;
+	PSOManager psos;
+	Shader shader;
 
-	window.create(1024, 1024, "My Window");
-	core.init(window.hwnd, 1024, 1024);
-	plane.init(&core);
-	cube.init(&core);
-
-	float time = 0.0f;
-	Matrix proj = Matrix::perspectiveProjMatrix(60, 1.0f, 100.0f, 0.1f);
-
-	while (true)
+	std::string file(std::string filename)
 	{
-		float dt = timer.dt();
-		
-		time += dt;
-		
-		core.beginFrame();
-		window.processMessages();
-		
-		if (window.keys[VK_ESCAPE] == 1)
-		{
-			break;
-		}
-		
-	
-		core.beginRenderPass();
-		
-
-		//Vec3 from = Vec3(35 * cos(time), 5, 35 * sinf(time)); // (circle radius, height, circle radius)
-		//Matrix v = Matrix::lookAt(from, Vec3(0, 1, 0), Vec3(0, 1, 0));
-		//Matrix planeW;
-		//cb.W = planeW;
-		//cb.VP = proj.Mul(v);
-		//plane.draw(&core, planeW, cb.VP);
-
-		Vec3 from = Vec3(35 * cosf(time), 5, 35 * sinf(time)); // (circle radius, height, circle radius)
-		Matrix v = Matrix::lookAt(from, Vec3(0, 1, 0), Vec3(0, 1, 0));
-		Matrix vp = proj * v;
-
-		Matrix planeW;
-		plane.draw(&core, planeW, vp);
-
-		Matrix cubeW = Matrix::Translate(0, 1, 0);   // sit on top of the plane
-		cube.draw(&core, cubeW, vp);
-
-
-		core.finishFrame();
-
-		core.flushGraphicsQueue();
+		std::ifstream file(filename);
+		std::stringstream buffer;
+		buffer << file.rdbuf();
+		return buffer.str();
 	}
-	return 0;
+	void compileShader
+	()
+	{
+		std::string vertexShaderStr = file("vertex_shader.txt");
+		std::string pixelShaderStr = file("pixel_shader.txt");
+		ID3DBlob* status;
+		HRESULT hr = D3DCompile(vertexShaderStr.c_str(), strlen(vertexShaderStr.c_str()), NULL,
+			NULL, NULL, "VS", "vs_5_0", 0, 0, &vertexShader, &status);
+		if (FAILED(hr))
+		{
+			MessageBoxA(NULL, (char*)status->GetBufferPointer(), "Vertex Shader Compile Error", 0);
+			exit(0);
+		}
 
-}
+		hr = D3DCompile(pixelShaderStr.c_str(), strlen(pixelShaderStr.c_str()), NULL, NULL,
+			NULL, "PS", "ps_5_0", 0, 0, &pixelShader, &status);
+
+		if (FAILED(hr))
+		{
+			MessageBoxA(NULL, (char*)status->GetBufferPointer(), "Pixle Shader Compile Error", 0);
+			exit(0);
+		}
+	}
+	void draw(Core* core, Matrix& world, Matrix& vp)
+	{
+		psos.bind(core, "Sphere");
+		shader.vsConstantBuffers[0].update("W", &world);   
+		shader.vsConstantBuffers[0].update("VP", &vp);     
+		shader.apply(core);
+		mesh.draw(core);
+	}
+
+	void init(Core* core, int rings, int segments, float radius)
+	{
+		std::vector <STATIC_VERTEX> vertices;
+		for (int lat = 0; lat <= rings; lat++) {
+			float theta = lat * M_PI / rings;
+			float sinTheta = sinf(theta);
+			float cosTheta = cosf(theta);
+			for (int lon = 0; lon <= segments; lon++) {
+				float phi = lon * 2.0f * M_PI / segments;
+				float sinPhi = sinf(phi);
+				float cosPhi = cosf(phi);
+				Vec3 position(radius * sinTheta * cosPhi, radius * cosTheta,
+					radius * sinTheta * sinPhi);
+				Vec3 normal = position.Normalize();
+				float tu = 1.0f - (float)lon / segments;
+				float tv = 1.0f - (float)lat / rings;
+				vertices.push_back(addVertex(position, normal, tu, tv));
+			}
+		}
+		std::vector<unsigned int> indices;
+		for (int lat = 0; lat < rings; lat++)
+		{
+			for (int lon = 0; lon < segments; lon++)
+			{
+				int current = lat * (segments + 1) + lon;
+				int next = current + segments + 1;
+				indices.push_back(current);
+				indices.push_back(next);
+				indices.push_back(current + 1);
+				indices.push_back(current + 1);
+				indices.push_back(next);
+				indices.push_back(next + 1);
+			}
+
+		}
+		mesh.init(core, vertices, indices);
+		compileShader();
+		shader.reflect(core, vertexShader, shader.vsConstantBuffers);
+		shader.reflect(core, pixelShader, shader.psConstantBuffers);
+		psos.createPSO(core, "Sphere", vertexShader, pixelShader, mesh.inputLayoutDesc);
+	}
+	};
+
+
+
+	int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow)
+	{
+		Window window;
+		Core core;
+		Timer timer; //need gamesengineeringbase.h deltatime
+		Mesh mesh;
+		Plane plane;
+		Cube cube;
+		Sphere sphere;
+
+		window.create(1024, 1024, "My Window");
+		core.init(window.hwnd, 1024, 1024);
+		plane.init(&core);
+		cube.init(&core);
+		sphere.init(&core, 16, 24, 2.0f);
+
+		float time = 0.0f;
+		Matrix proj = Matrix::perspectiveProjMatrix(60, 1.0f, 100.0f, 0.1f);
+
+		while (true)
+		{
+			float dt = timer.dt();
+
+			time += dt;
+
+			core.beginFrame();
+			window.processMessages();
+
+			if (window.keys[VK_ESCAPE] == 1)
+			{
+				break;
+			}
+
+
+			core.beginRenderPass();
+
+			Vec3 from = Vec3(25 * cosf(time), 5, 25 * sinf(time)); // (circle radius, height, circle radius)
+			Matrix v = Matrix::lookAt(from, Vec3(0, 1, 0), Vec3(0, 1, 0));
+			Matrix vp = proj * v;
+
+			Matrix planeW;
+			//plane.draw(&core, planeW, vp);
+
+			Matrix cubeW = Matrix::Translate(0, 2, 0);   // sit on top of the plane
+			cube.draw(&core, cubeW, vp);
+			Matrix sphereW = Matrix::Translate(4, 2, 0);   
+			sphere.draw(&core, sphereW, vp);
+
+
+			core.finishFrame();
+
+		
+		}
+		core.flushGraphicsQueue();
+		return 0;
+
+	}
 
 
 
