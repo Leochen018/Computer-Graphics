@@ -650,7 +650,7 @@ public:
 		plane.init(&core);
 		cube.init(&core);
 		sphere.init(&core, 16, 24, 2.0f);
-		staticMesh.init(&core, "../Models/Models/mountain_001.gem");
+		staticMesh.init(&core, "../Models/Models/tower_004.gem");
 
 		float time = 0.0f;
 		Matrix proj = Matrix::perspectiveProjMatrix(60, 1.0f, 100.0f, 0.1f);
