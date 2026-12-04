@@ -175,7 +175,16 @@ struct STATIC_VERTEX
 	float tu;
 	float tv;
 };
-
+STATIC_VERTEX addVertex(Vec3 p, Vec3 n, float tu, float tv)
+{
+	STATIC_VERTEX v;
+	v.pos = p;
+	v.normal = n;
+	v.tangent = Vec4(0, 0, 0, 1.0f); // For now
+	v.tu = tu;
+	v.tv = tv;
+	return v;
+}
 
 class VertexLayoutCache
 {
@@ -278,11 +287,6 @@ public:
 	}
 };
 
-struct alignas(16) StaticMeshBuffer
-{
-	Matrix W;
-	Matrix VP;
-};
 class Plane
 {
 public:
@@ -347,7 +351,7 @@ public:
 		shader.reflect(core, vertexShader, shader.vsConstantBuffers);
 		shader.reflect(core, pixelShader, shader.psConstantBuffers);
 		psos.createPSO(core, "Plane", vertexShader, pixelShader, mesh.inputLayoutDesc);
-		constantBuffer.init(core, sizeof(StaticMeshBuffer), 2);
+		//constantBuffer.init(core, sizeof(StaticMeshBuffer), 2);
 
 		
 
@@ -364,18 +368,110 @@ public:
 
 	
 };
-
-
-STATIC_VERTEX addVertex(Vec3 p, Vec3 n, float tu, float tv)
+class Cube
 {
-	STATIC_VERTEX v;
-	v.pos = p;
-	v.normal = n;
-	v.tangent = Vec4(0, 0, 0, 1.0f); // For now
-	v.tu = tu;
-	v.tv = tv;
-	return v;
-}
+public:
+	Mesh mesh;
+	ID3DBlob* vertexShader;
+	ID3DBlob* pixelShader;
+	PSOManager psos;
+	Shader shader;
+
+	std::string file(std::string filename)
+	{
+		std::ifstream file(filename);
+		std::stringstream buffer;
+		buffer << file.rdbuf();
+		return buffer.str();
+	}
+	void compileShader
+	()
+	{
+		std::string vertexShaderStr = file("vertex_shader.txt");
+		std::string pixelShaderStr = file("pixel_shader.txt");
+		ID3DBlob* status;
+		HRESULT hr = D3DCompile(vertexShaderStr.c_str(), strlen(vertexShaderStr.c_str()), NULL,
+			NULL, NULL, "VS", "vs_5_0", 0, 0, &vertexShader, &status);
+
+		hr = D3DCompile(pixelShaderStr.c_str(), strlen(pixelShaderStr.c_str()), NULL, NULL,
+			NULL, "PS", "ps_5_0", 0, 0, &pixelShader, &status);
+
+		if (FAILED(hr))
+		{
+			MessageBoxA(NULL, (char*)status->GetBufferPointer(), "Shader Compile Error", 0);
+			exit(0);
+		}
+	}
+	void draw(Core* core, Matrix& world, Matrix& vp)
+	{
+		psos.bind(core, "Cube");
+		shader.vsConstantBuffers[0].update("W", &world);   // ← slide line 1
+		shader.vsConstantBuffers[0].update("VP", &vp);     // ← slide line 2
+		shader.apply(core);
+		mesh.draw(core);
+	}
+	void init(Core* core)
+	{
+		std::vector <STATIC_VERTEX > vertices;
+		Vec3 p0 = Vec3(-1.0f, -1.0f, -1.0f);
+		Vec3 p1 = Vec3(1.0f, -1.0f, -1.0f);
+		Vec3 p2 = Vec3(1.0f, 1.0f, -1.0f);
+		Vec3 p3 = Vec3(-1.0f, 1.0f, -1.0f);
+		Vec3 p4 = Vec3(-1.0f, -1.0f, 1.0f);
+		Vec3 p5 = Vec3(1.0f, -1.0f, 1.0f);
+		Vec3 p6 = Vec3(1.0f, 1.0f, 1.0f);
+		Vec3 p7 = Vec3(-1.0f, 1.0f, 1.0f);
+
+		vertices.push_back(addVertex(p0, Vec3(0.0f, 0.0f, -1.0f), 0.0f, 1.0f));
+		vertices.push_back(addVertex(p1, Vec3(0.0f, 0.0f, -1.0f), 1.0f, 1.0f));
+		vertices.push_back(addVertex(p2, Vec3(0.0f, 0.0f, -1.0f), 1.0f, 0.0f));
+		vertices.push_back(addVertex(p3, Vec3(0.0f, 0.0f, -1.0f), 0.0f, 0.0f));
+		vertices.push_back(addVertex(p5, Vec3(0.0f, 0.0f, 1.0f), 0.0f, 1.0f));
+		vertices.push_back(addVertex(p4, Vec3(0.0f, 0.0f, 1.0f), 1.0f, 1.0f));
+		vertices.push_back(addVertex(p7, Vec3(0.0f, 0.0f, 1.0f), 1.0f, 0.0f));
+		vertices.push_back(addVertex(p6, Vec3(0.0f, 0.0f, 1.0f), 0.0f, 0.0f));
+		vertices.push_back(addVertex(p4, Vec3(-1.0f, 0.0f, 0.0f), 0.0f, 1.0f));
+		vertices.push_back(addVertex(p0, Vec3(-1.0f, 0.0f, 0.0f), 1.0f, 1.0f));
+		vertices.push_back(addVertex(p3, Vec3(-1.0f, 0.0f, 0.0f), 1.0f, 0.0f));
+		vertices.push_back(addVertex(p7, Vec3(-1.0f, 0.0f, 0.0f), 0.0f, 0.0f));
+
+		vertices.push_back(addVertex(p1, Vec3(1.0f, 0.0f, 0.0f), 0.0f, 1.0f));
+		vertices.push_back(addVertex(p5, Vec3(1.0f, 0.0f, 0.0f), 1.0f, 1.0f));
+		vertices.push_back(addVertex(p6, Vec3(1.0f, 0.0f, 0.0f), 1.0f, 0.0f));
+		vertices.push_back(addVertex(p2, Vec3(1.0f, 0.0f, 0.0f), 0.0f, 0.0f));
+		vertices.push_back(addVertex(p3, Vec3(0.0f, 1.0f, 0.0f), 0.0f, 1.0f));
+		vertices.push_back(addVertex(p2, Vec3(0.0f, 1.0f, 0.0f), 1.0f, 1.0f));
+		vertices.push_back(addVertex(p6, Vec3(0.0f, 1.0f, 0.0f), 1.0f, 0.0f));
+		vertices.push_back(addVertex(p7, Vec3(0.0f, 1.0f, 0.0f), 0.0f, 0.0f));
+		vertices.push_back(addVertex(p4, Vec3(0.0f, -1.0f, 0.0f), 0.0f, 1.0f));
+		vertices.push_back(addVertex(p5, Vec3(0.0f, -1.0f, 0.0f), 1.0f, 1.0f));
+		vertices.push_back(addVertex(p1, Vec3(0.0f, -1.0f, 0.0f), 1.0f, 0.0f));
+		vertices.push_back(addVertex(p0, Vec3(0.0f, -1.0f, 0.0f), 0.0f, 0.0f));
+
+		std::vector <unsigned int > indices;
+		indices.push_back(0); indices.push_back(1); indices.push_back(2);
+		indices.push_back(0); indices.push_back(2); indices.push_back(3);
+		indices.push_back(4); indices.push_back(5); indices.push_back(6);
+		indices.push_back(4); indices.push_back(6); indices.push_back(7);
+		indices.push_back(8); indices.push_back(9); indices.push_back(10);
+		indices.push_back(8); indices.push_back(10); indices.push_back(11);
+		indices.push_back(12); indices.push_back(13); indices.push_back(14);
+		indices.push_back(12); indices.push_back(14); indices.push_back(15);
+		indices.push_back(16); indices.push_back(17); indices.push_back(18);
+		indices.push_back(16); indices.push_back(18); indices.push_back(19);
+		indices.push_back(20); indices.push_back(21); indices.push_back(22);
+		indices.push_back(20); indices.push_back(22); indices.push_back(23);
+
+		mesh.init(core, vertices, indices);
+		compileShader();
+		shader.reflect(core, vertexShader, shader.vsConstantBuffers);
+		shader.reflect(core, pixelShader, shader.psConstantBuffers);
+		psos.createPSO(core, "Cube", vertexShader, pixelShader, mesh.inputLayoutDesc);
+	}
+};
+
+
+
 
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow)
 {
@@ -383,12 +479,13 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	Core core;
 	Timer timer; //need gamesengineeringbase.h deltatime
 	Mesh mesh;
-	StaticMeshBuffer cb;
 	Plane plane;
+	Cube cube;
 
 	window.create(1024, 1024, "My Window");
 	core.init(window.hwnd, 1024, 1024);
 	plane.init(&core);
+	cube.init(&core);
 
 	float time = 0.0f;
 	Matrix proj = Matrix::perspectiveProjMatrix(60, 1.0f, 100.0f, 0.1f);
@@ -411,12 +508,22 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		core.beginRenderPass();
 		
 
-		Vec3 from = Vec3(25 * cos(time), 5, 25 * sinf(time)); // (circle radius, height, circle radius)
+		//Vec3 from = Vec3(35 * cos(time), 5, 35 * sinf(time)); // (circle radius, height, circle radius)
+		//Matrix v = Matrix::lookAt(from, Vec3(0, 1, 0), Vec3(0, 1, 0));
+		//Matrix planeW;
+		//cb.W = planeW;
+		//cb.VP = proj.Mul(v);
+		//plane.draw(&core, planeW, cb.VP);
+
+		Vec3 from = Vec3(35 * cosf(time), 5, 35 * sinf(time)); // (circle radius, height, circle radius)
 		Matrix v = Matrix::lookAt(from, Vec3(0, 1, 0), Vec3(0, 1, 0));
+		Matrix vp = proj * v;
+
 		Matrix planeW;
-		cb.W = planeW;
-		cb.VP = proj.Mul(v);
-		plane.draw(&core, planeW, cb.VP);
+		plane.draw(&core, planeW, vp);
+
+		Matrix cubeW = Matrix::Translate(0, 1, 0);   // sit on top of the plane
+		cube.draw(&core, cubeW, vp);
 
 
 		core.finishFrame();

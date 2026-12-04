@@ -24,10 +24,6 @@ public:
 	unsigned int offsetIndex;
 
 
-
-
-
-
 	void init(Core* core, unsigned int sizeInBytes, unsigned int _maxDrawCalls = 1024)
 	{
 		cbSizeInBytes = (sizeInBytes + 255) & ~255;
