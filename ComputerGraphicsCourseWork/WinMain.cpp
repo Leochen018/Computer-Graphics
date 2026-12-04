@@ -5,6 +5,7 @@
 #include <fstream >
 #include <sstream >
 #include "Reflection.h"
+#include "GEMLoader.h"
 
 extern "C" {
 	_declspec (dllexport) DWORD NvOptimusEnablement = 0x00000001;
@@ -286,6 +287,76 @@ public:
 		core->getCommandList()->DrawIndexedInstanced(numMeshIndices, 1, 0, 0, 0);
 	}
 };
+class StaticMesh
+{
+public:
+	std::vector<Mesh*> meshes;
+	ID3DBlob* vertexShader;
+	ID3DBlob* pixelShader;
+	PSOManager psos;
+	Shader shader;
+
+	std::string file(std::string filename)
+	{
+		std::ifstream file(filename);
+		std::stringstream buffer;
+		buffer << file.rdbuf();
+		return buffer.str();
+	}
+	void compileShader
+	()
+	{
+		std::string vertexShaderStr = file("vertex_shader.txt");
+		std::string pixelShaderStr = file("pixel_shader.txt");
+		ID3DBlob* status;
+		HRESULT hr = D3DCompile(vertexShaderStr.c_str(), strlen(vertexShaderStr.c_str()), NULL,
+			NULL, NULL, "VS", "vs_5_0", 0, 0, &vertexShader, &status);
+
+		hr = D3DCompile(pixelShaderStr.c_str(), strlen(pixelShaderStr.c_str()), NULL, NULL,
+			NULL, "PS", "ps_5_0", 0, 0, &pixelShader, &status);
+
+		if (FAILED(hr))
+		{
+			MessageBoxA(NULL, (char*)status->GetBufferPointer(), "Shader Compile Error", 0);
+			exit(0);
+		}
+	}
+	void draw(Core* core, Matrix& world, Matrix& vp)
+	{
+		psos.bind(core, "StaticMesh");
+		shader.vsConstantBuffers[0].update("W", &world);   // ← slide line 1
+		shader.vsConstantBuffers[0].update("VP", &vp);     // ← slide line 2
+		shader.apply(core);
+		for (int i = 0; i < meshes.size(); i++ )
+		{
+			meshes[i]->draw(core);
+		}
+		
+	}
+	
+	void init(Core* core, const std::string filename)
+	{
+		GEMLoader::GEMModelLoader loader;
+		std::vector <GEMLoader::GEMMesh> gemmeshes;
+		loader.load(filename, gemmeshes);
+		for (int i = 0; i < gemmeshes.size(); i++) {
+			Mesh* mesh = new Mesh();
+			std::vector <STATIC_VERTEX > vertices;
+			for (int j = 0; j < gemmeshes[i].verticesStatic.size(); j++)
+			{
+				STATIC_VERTEX v;
+				memcpy(&v, &gemmeshes[i].verticesStatic[j], sizeof(STATIC_VERTEX));
+				vertices.push_back(v);
+			}
+			mesh->init(core, vertices, gemmeshes[i].indices);
+			meshes.push_back(mesh);
+		}
+		compileShader();
+		shader.reflect(core, vertexShader, shader.vsConstantBuffers);
+		shader.reflect(core, pixelShader, shader.psConstantBuffers);
+		psos.createPSO(core, "StaticMesh", vertexShader, pixelShader, meshes[0]->inputLayoutDesc);
+	}
+};
 
 class Plane
 {
@@ -351,7 +422,7 @@ public:
 		shader.reflect(core, vertexShader, shader.vsConstantBuffers);
 		shader.reflect(core, pixelShader, shader.psConstantBuffers);
 		psos.createPSO(core, "Plane", vertexShader, pixelShader, mesh.inputLayoutDesc);
-		//constantBuffer.init(core, sizeof(StaticMeshBuffer), 2);
+		
 
 		
 
@@ -572,12 +643,14 @@ public:
 		Plane plane;
 		Cube cube;
 		Sphere sphere;
-
+		StaticMesh staticMesh;
+		
 		window.create(1024, 1024, "My Window");
 		core.init(window.hwnd, 1024, 1024);
 		plane.init(&core);
 		cube.init(&core);
 		sphere.init(&core, 16, 24, 2.0f);
+		staticMesh.init(&core, "../Models/Models/mountain_001.gem");
 
 		float time = 0.0f;
 		Matrix proj = Matrix::perspectiveProjMatrix(60, 1.0f, 100.0f, 0.1f);
@@ -599,18 +672,14 @@ public:
 
 			core.beginRenderPass();
 
+			// Vec3 from: this is where the camera moves about from
 			Vec3 from = Vec3(25 * cosf(time), 5, 25 * sinf(time)); // (circle radius, height, circle radius)
 			Matrix v = Matrix::lookAt(from, Vec3(0, 1, 0), Vec3(0, 1, 0));
 			Matrix vp = proj * v;
 
-			Matrix planeW;
-			//plane.draw(&core, planeW, vp);
-
-			Matrix cubeW = Matrix::Translate(0, 2, 0);   // sit on top of the plane
-			cube.draw(&core, cubeW, vp);
-			Matrix sphereW = Matrix::Translate(4, 2, 0);   
-			sphere.draw(&core, sphereW, vp);
-
+			
+			Matrix modelW = Matrix::Translate(0, 0, 0)* Matrix::Scale(0.01f,0.01f,0.01f);   // position * scale
+			staticMesh.draw(&core, modelW, vp);
 
 			core.finishFrame();
 
