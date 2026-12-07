@@ -6,10 +6,84 @@
 #include <sstream >
 #include "Mesh.h"
 #include "Timer.h"
+#include "Animation.h"
+#include "GEMLoader.h"
+//do animation controller- good marks
+// do texture manager
 
 extern "C" {
 	_declspec (dllexport) DWORD NvOptimusEnablement = 0x00000001;
 }
+class AnimatedModel
+{
+public:
+	std::vector <Mesh> meshes;
+	Animation animation;
+	PSOManager psos;
+	Shader shader;
+
+	ID3DBlob* vertexShader;
+	ID3DBlob* pixelShader;
+	
+	std::string file(std::string filename)
+	{
+		std::ifstream f(filename);
+		std::stringstream buffer;
+		buffer << f.rdbuf();
+		return buffer.str();
+	}
+	void init(Core* core, std::string filename)
+	{
+		GEMLoader::GEMModelLoader loader;
+		std::vector <GEMLoader::GEMMesh> gemmeshes;
+		GEMLoader::GEMAnimation gemanimation;
+		loader.load(filename, gemmeshes, gemanimation);
+		for (int i = 0; i < gemmeshes.size(); i++) {
+			Mesh mesh;
+			std::vector <ANIMATED_VERTEX > vertices;
+			for (int j = 0; j < gemmeshes[i].verticesAnimated.size(); j++) {
+				ANIMATED_VERTEX v;
+				memcpy(&v, &gemmeshes[i].verticesAnimated[j], sizeof(ANIMATED_VERTEX));
+				vertices.push_back(v);
+			}
+			mesh.init(core, vertices, gemmeshes[i].indices);
+			meshes.push_back(mesh);
+		}
+		for (int i = 0; i < gemanimation.bones.size(); i++)
+		{
+			Bone bone;
+			bone.name = gemanimation.bones[i].name;
+			memcpy(&bone.offset, &gemanimation.bones[i].offset, 16 * sizeof(float));
+			bone.parentIndex = gemanimation.bones[i].parentIndex;
+			animation.skeleton.bones.push_back(bone);
+		}
+
+		for (int i = 0; i < gemanimation.animations.size(); i++)
+		{
+			std::string name = gemanimation.animations[i].name;
+			AnimationSequence aseq;
+			aseq.ticksPerSecond = gemanimation.animations[i].ticksPerSecond;
+			for (int n = 0; n < gemanimation.animations[i].frames.size(); n++)
+			{
+				AnimationFrame frame;
+				for (int index = 0; index < gemanimation.animations[i].frames[n].positions.size(); index++)
+				{
+					Vec3 p;
+					Quaternion q;
+					Vec3 s;
+					memcpy(&p, &gemanimation.animations[i].frames[n].positions[index], sizeof(Vec3));
+					frame.positions.push_back(p);
+					memcpy(&q, &gemanimation.animations[i].frames[n].rotations[index], sizeof(Quaternion));
+					frame.rotations.push_back(q);
+					memcpy(&s, &gemanimation.animations[i].frames[n].scales[index], sizeof(Vec3));
+					frame.scales.push_back(s);
+				}
+				aseq.frames.push_back(frame);
+			}
+			animation.animations.insert({ name, aseq });
+		}
+	}
+};
 
 
 	int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow)

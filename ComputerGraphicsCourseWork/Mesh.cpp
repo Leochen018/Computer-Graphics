@@ -105,7 +105,8 @@ void ScreenPrim::draw(Core* core, float time, Vec4* lights) {
 }
 
 
-const D3D12_INPUT_LAYOUT_DESC& VertexLayoutCache::getStaticLayout() {
+const D3D12_INPUT_LAYOUT_DESC& VertexLayoutCache::getStaticLayout() 
+{
 	static const D3D12_INPUT_ELEMENT_DESC inputLayoutStatic[] = {
 	{ "POSITION" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT ,
 	D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
@@ -117,6 +118,25 @@ const D3D12_INPUT_LAYOUT_DESC& VertexLayoutCache::getStaticLayout() {
 	D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
 	};
 	static const D3D12_INPUT_LAYOUT_DESC desc = { inputLayoutStatic , 4 };
+	return desc;
+}
+const D3D12_INPUT_LAYOUT_DESC& VertexLayoutCache::getAnimatedLayout() 
+{
+	static const D3D12_INPUT_ELEMENT_DESC inputLayoutAnimated[] = {
+	{ "POSITION" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT ,
+	D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+	{ "NORMAL" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT ,
+	D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+	{ "TANGENT" , 0, DXGI_FORMAT_R32G32B32A32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT ,
+	D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+	{ "TEXCOORD" , 0, DXGI_FORMAT_R32G32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT ,
+	D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+	{ "BONEIDS" , 0, DXGI_FORMAT_R32G32B32A32_UINT , 0, D3D12_APPEND_ALIGNED_ELEMENT ,
+	D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+	{ "BONEWEIGHTS" , 0, DXGI_FORMAT_R32G32B32A32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT ,
+	D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+	};
+	static const D3D12_INPUT_LAYOUT_DESC desc = { inputLayoutAnimated , 6 };
 	return desc;
 }
 
@@ -167,6 +187,11 @@ void Mesh::init(Core* core, void* vertices, int vertexSizeInBytes, int numVertic
 	ibView.Format = DXGI_FORMAT_R32_UINT;
 	ibView.SizeInBytes = numIndices * sizeof(unsigned int);
 	numMeshIndices = numIndices;
+}
+void Mesh::init(Core* core, std::vector <ANIMATED_VERTEX > vertices, std::vector <unsigned int > indices)
+{
+	init(core, &vertices[0], sizeof(ANIMATED_VERTEX), vertices.size(), &indices[0], indices.size());
+	inputLayoutDesc = VertexLayoutCache::getAnimatedLayout();
 }
 void Mesh::init(Core* core, std::vector <STATIC_VERTEX > vertices, std::vector <unsigned int > indices)
 {
