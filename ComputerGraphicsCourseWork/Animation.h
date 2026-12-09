@@ -15,21 +15,23 @@ struct Bone
 };
 struct Skeleton
 {
-	std::vector <Bone > bones;
+	std::vector <Bone> bones;
 	Matrix globalInverse;
 };
 struct AnimationFrame
 {
-	std::vector <Vec3 > positions;
-	std::vector <Quaternion > rotations;
-	std::vector <Vec3 > scales;
+	std::vector <Vec3> positions;
+	std::vector <Quaternion> rotations;
+	std::vector <Vec3> scales;
 };
 
 class AnimationSequence
 {
+private:
+	
 public:
-	std::vector <AnimationFrame > frames;
-	float ticksPerSecond;
+	std::vector <AnimationFrame> frames;
+	float ticksPerSecond = 0;
 	Vec3 interpolate(Vec3 p1, Vec3 p2, float t) {
 		return ((p1 * (1.0f - t)) + (p2 * t));
 	}
@@ -72,10 +74,19 @@ public:
 
 class Animation
 {
+private:
+	
 public:
+	
 	std::map<std::string, AnimationSequence > animations;
 	Skeleton skeleton;
-	void calcFrame(std::string name, float t, int& frame, float& interpolationFact) {
+	int bonesSize() 
+	{
+		return skeleton.bones.size(); 
+	}
+
+	void calcFrame(std::string name, float t, int& frame, float& interpolationFact) 
+	{
 		animations[name].calcFrame(t, frame, interpolationFact);
 	}
 	Matrix interpolateBoneToGlobal(std::string name, Matrix* matrices, int baseFrame, float
@@ -90,35 +101,59 @@ public:
 			matrices[i] = matrices[i] * skeleton.bones[i].offset * skeleton.globalInverse;
 		}
 	}
+	AnimationSequence& GetAnimationSequence(const std::string& animName)
+	{
+		return animations[animName] ;
+	}
 };
 class AnimationInstance
 {
+private:
+	
 public:
 	Animation* animation;
 	std::string currentAnimation;
 	float t;
+	bool finishedAnimation = false;
 	Matrix matrices[256];
 
 	void resetAnimationTime()
 	{
+		finishedAnimation = false;
 		t = 0;
-	}
+	} 
+
+	//checks the moment time runs past the end during each frame
 	bool animationFinished()
 	{
-		if (t > animation->animations[currentAnimation].duration())
+		if (t > animation->GetAnimationSequence(currentAnimation).duration())
 		{
 			return true;
 		}
 		return false;
 	}
-	void update(std::string name, float dt) {
-		if (name == currentAnimation) {
+	void update(std::string name, float dt, bool loop = true) //loop = true is default value, set up from the controller
+	{
+		if (name == currentAnimation) { // check if the animationName is the smae
 			t += dt;
 		}
 		else {
-			currentAnimation = name; t = 0;
+			currentAnimation = name;
+			t = 0;
+			finishedAnimation = false;
 		}
-		if (animationFinished() == true) { resetAnimationTime(); }
+		if (animationFinished() == true) 
+		{
+			if (loop)
+			{
+				resetAnimationTime();
+			}
+			else
+			{
+				finishedAnimation = true;
+				t = animation->GetAnimationSequence(currentAnimation).duration();
+			}
+		}
 		int frame = 0;
 		float interpolationFact = 0;
 		animation->calcFrame(name, t, frame, interpolationFact);

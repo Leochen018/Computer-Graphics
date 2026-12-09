@@ -747,8 +747,13 @@ public:
     static Quaternion Slerp(Quaternion from, Quaternion to, float time) {
         float dotProduct = Dot(from, to);
         if (dotProduct < 0.0f) {
-            to = to * -1.0f;
+            to *= -1.0f;
             dotProduct = -dotProduct;
+        }
+        if (dotProduct > 0.999f)
+        {
+            Quaternion result = from * (1.0f - time) + to * time;
+            return result.Normalize();
         }
 
         float angle = acosf(dotProduct);
