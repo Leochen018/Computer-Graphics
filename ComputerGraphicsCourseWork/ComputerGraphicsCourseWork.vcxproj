@@ -144,13 +144,25 @@
     <ClCompile Include="WinMain.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Animation.h" />
     <ClInclude Include="Core.h" />
     <ClInclude Include="GEMLoader.h" />
     <ClInclude Include="Math.h" />
     <ClInclude Include="Mesh.h" />
     <ClInclude Include="Reflection.h" />
+    <ClInclude Include="resource.h" />
     <ClInclude Include="Timer.h" />
     <ClInclude Include="Window.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="animated_vertex_shader.txt" />
+    <Text Include="pixel_shader.txt" />
+    <Text Include="triangle_pixel_shader.txt" />
+    <Text Include="triangle_vertex_shader.txt" />
+    <Text Include="vertex_shader.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="ComputerGraphicsCourseWork.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

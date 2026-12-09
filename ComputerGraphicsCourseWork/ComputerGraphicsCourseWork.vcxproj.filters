@@ -47,5 +47,33 @@
     <ClInclude Include="Timer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Animation.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="resource.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="animated_vertex_shader.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
+    <Text Include="pixel_shader.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
+    <Text Include="triangle_pixel_shader.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
+    <Text Include="triangle_vertex_shader.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
+    <Text Include="vertex_shader.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="ComputerGraphicsCourseWork.rc">
+      <Filter>Resource Files</Filter>
+    </ResourceCompile>
   </ItemGroup>
 </Project>

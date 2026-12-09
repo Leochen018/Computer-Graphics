@@ -275,6 +275,10 @@ public:
         return translate;
     }
 
+	static Matrix Translate(const Vec3& translation) {
+		return Translate(translation.x, translation.y, translation.z);
+	}
+
     static Matrix RotateX(float angle) {
         float cos = cosf(angle);
         float sin = sinf(angle);
@@ -336,6 +340,11 @@ public:
 
         return scale;
     }
+	static Matrix Scale(const Vec3& scale) {
+		return Scale(scale.x, scale.y, scale.z);
+	}
+
+    
    
 
     // Martix Operators
@@ -731,25 +740,29 @@ public:
 
         return *this;
     }
-
-};
-
-inline float Dot(const Quaternion& a, const Quaternion& b) {
-    return a.d * b.d + a.a * b.a + a.b * b.b + a.c * b.c;
-}
-
-inline Quaternion Slerp(Quaternion from, Quaternion to, float time) {
-    float dotProduct = Dot(from, to);
-    if (dotProduct < 0.0f) {
-        to = to * -1.0f;
-        dotProduct = -dotProduct;
+    static float Dot(const Quaternion& a, const Quaternion& b) {
+        return a.d * b.d + a.a * b.a + a.b * b.b + a.c * b.c;
     }
 
-    float angle = acosf(dotProduct);
-    float sin = sinf(angle);
+    static Quaternion Slerp(Quaternion from, Quaternion to, float time) {
+        float dotProduct = Dot(from, to);
+        if (dotProduct < 0.0f) {
+            to *= -1.0f;
+            dotProduct = -dotProduct;
+        }
+        if (dotProduct > 0.999f)
+        {
+            Quaternion result = from * (1.0f - time) + to * time;
+            return result.Normalize();
+        }
 
-    return from * (sinf(angle * (1 - time)) / sin) + to * (sinf(angle * time) / sin);
-}
+        float angle = acosf(dotProduct);
+        float sin = sinf(angle);
+
+        return from * (sinf(angle * (1 - time)) / sin) + to * (sinf(angle * time) / sin);
+    }
+};
+
 
 class Color {
 public:
