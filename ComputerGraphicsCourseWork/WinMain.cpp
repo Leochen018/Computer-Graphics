@@ -9,6 +9,7 @@
 #include "Animation.h"
 #include "AnimationController.h"
 #include "GEMLoader.h"
+#include "Texture.h"
 //do animation controller- good marks
 // do texture manager
 
@@ -143,6 +144,9 @@ public:
 		
 		window.create(1024, 1024, "My Window");
 		core.init(window.hwnd, 1024, 1024);
+
+		Texture trexTex;
+		trexTex.init(&core, "../Models/TRex/Textures/T-rex_Base_Color_alb.png");
 	
 		//staticMesh.init(&core, "../Models/Models/APC_001.gem");
 

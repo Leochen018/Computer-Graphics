@@ -8,7 +8,12 @@ void Texture::init(Core* core, std::string filename)
 	int height = 0;
 	int channels = 0;
 	unsigned char* texels = stbi_load(filename.c_str(), &width, &height, &channels, 0);
-	if (channels == 3) {
+	if (texels == NULL) 
+	{
+		MessageBoxA(NULL, filename.c_str(), "Texture not found", 0); return;
+	}
+	if (channels == 3) 
+	{
 		channels = 4;
 		unsigned char* texelsWithAlpha = new unsigned char[width * height * channels];
 		for (int i = 0; i < (width * height); i++) {
