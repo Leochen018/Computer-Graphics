@@ -7,6 +7,7 @@
 #include "Mesh.h"
 #include "Timer.h"
 #include "Animation.h"
+#include "AnimationController.h"
 #include "GEMLoader.h"
 //do animation controller- good marks
 // do texture manager
@@ -32,6 +33,15 @@ public:
 		buffer << f.rdbuf();
 		return buffer.str();
 	}
+
+	void listAnimationNames(const GEMLoader::GEMAnimation& gemanimation)
+	{
+		for (int i = 0; i < gemanimation.animations.size(); i++)
+		{
+			//std::cout << gemanimation.animations[i].name << std::endl;
+			OutputDebugStringA((gemanimation.animations[i].name + "\n").c_str());
+		}
+	}
 	void compileShader()
 	{
 		std::string vertexShaderStr = file("Animated_vertex_shader.txt");
@@ -55,6 +65,7 @@ public:
 		std::vector <GEMLoader::GEMMesh> gemmeshes;
 		GEMLoader::GEMAnimation gemanimation;
 		loader.load(filename, gemmeshes, gemanimation);
+		listAnimationNames(gemanimation);
 		for (int i = 0; i < gemmeshes.size(); i++) {
 			Mesh mesh;
 			std::vector <ANIMATED_VERTEX > vertices;
@@ -141,9 +152,14 @@ public:
 		float time = 0.0f;
 		Matrix proj = Matrix::perspectiveProjMatrix(60, 1.0f, 100.0f, 0.1f);
 
-		AnimationInstance trexInstance;
-		trexInstance.animation = &trex.animation;
+		//testing Trex animations
+		float distanceToTarget = 2.0f;   // pretend player is far away
+		float trexHealth = 100.0f;
 
+		AnimationController trexController;
+		trexController.init(&trex.animation);
+		trexController.names = AnimationNames::TRex();
+	
 		while (true)
 		{
 			float dt = timer.dt();
@@ -153,6 +169,8 @@ public:
 			core.beginFrame();
 			window.processMessages();
 
+			trexController.update(dt, distanceToTarget, trexHealth);
+
 			if (window.keys[VK_ESCAPE] == 1)
 			{
 				break;
@@ -161,18 +179,16 @@ public:
 
 			core.beginRenderPass();
 
-			// Vec3 from: this is where the camera moves about from
-			Vec3 from = Vec3(20 * cosf(time), 5, 20 * sinf(time)); // (circle radius, height, circle radius)
+			
+			Vec3 from = Vec3(0, 15, -20); // camera position
 			Matrix v = Matrix::lookAt(from, Vec3(0, 1, 0), Vec3(0, 1, 0));
 			Matrix vp = proj * v;
 
 			
-			Matrix modelW = Matrix::Translate(0, 0, 0)* Matrix::Scale(0.01f,0.01f,0.01f);   // position * scale
-			//staticMesh.draw(&core, modelW, vp);
-
-			trexInstance.update("Run", dt);
-			Matrix trexW = Matrix::Scale(0.02f, 0.01f, 0.02f);                // slide's Matrix::scaling(Vec3(...)) is your Scale
-			trex.draw(&core, trexW, vp, &trexInstance);
+			trexController.update(dt, distanceToTarget, trexHealth);
+			Matrix trexW = Matrix::Translate(0,0,0) * Matrix::Scale(0.02f, 0.02f, 0.02f);              // position at 0,0,0 with scale 0.02
+			trex.draw(&core, trexW, vp, &trexController.instance);
+			
 
 			core.finishFrame();
 

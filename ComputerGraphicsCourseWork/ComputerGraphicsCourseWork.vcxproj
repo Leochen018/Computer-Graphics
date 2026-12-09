@@ -145,6 +145,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Animation.h" />
+    <ClInclude Include="AnimationController.h" />
     <ClInclude Include="Core.h" />
     <ClInclude Include="GEMLoader.h" />
     <ClInclude Include="Math.h" />
