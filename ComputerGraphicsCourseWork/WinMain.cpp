@@ -180,7 +180,7 @@ public:
 			core.beginRenderPass();
 
 			
-			Vec3 from = Vec3(0, 15, -20); // camera position
+			Vec3 from = Vec3(0, 10, -20); // camera position
 			Matrix v = Matrix::lookAt(from, Vec3(0, 1, 0), Vec3(0, 1, 0));
 			Matrix vp = proj * v;
 
