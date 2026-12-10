@@ -2,7 +2,7 @@
 #include "stb_image.h"
 #include "Texture.h"
 
-void Texture::init(Core* core, std::string filename)
+void Texture::init(Core* core, const std::string& filename)
 {
 	int width = 0;
 	int height = 0;
@@ -34,7 +34,7 @@ void Texture::init(Core* core, std::string filename)
 }
 void Texture::upload(Core* core, int width, int height, int channels, void* data)
 {
-	DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
 
 	D3D12_HEAP_PROPERTIES heapDesc;
 	memset(&heapDesc, 0, sizeof(D3D12_HEAP_PROPERTIES));
@@ -70,4 +70,47 @@ void Texture::upload(Core* core, int width, int height, int channels, void* data
 	srvDesc.Texture2D.MipLevels = 1;
 	core->device->CreateShaderResourceView(tex, &srvDesc, srvHandle);
 	heapOffset = core->srvHeap.used - 1;
+
+	
+}
+unsigned int TextureManager::load(Core* core, const std::string& filename)
+{
+	if (textureID.count(filename) == 0)
+	{
+		Texture* texture = new Texture();
+		texture->init(core, filename);
+		textureList.push_back(texture);
+		unsigned int id = static_cast<unsigned int>(textureList.size() - 1);
+		textureID.insert({ filename, id });
+	}
+	return textureID[filename];
+}
+std::string TextureManager::texturePath(const std::string& modelFile, const std::string& storedName)
+{
+	std::string folder = modelFile.substr(0, modelFile.find_last_of("/\\") + 1);   // "../Models/TRex/"
+	std::string name = storedName.substr(storedName.find_last_of("/\\") + 1);      // "T-rex_Base_Color_alb.png"
+	return folder + "Textures/" + name;
+}
+Texture* TextureManager::find(unsigned int id)
+{
+	return textureList[id];
+}
+
+int TextureManager::heapOffset(unsigned int id) 
+{
+	return textureList[id]->heapOffset;
+}
+
+void TextureManager::release()
+{
+	for (int i = 0; i < textureList.size(); i++)
+	{
+		if (textureList[i]->tex != nullptr)
+		{
+			textureList[i]->tex->Release();   // free the GPU memory
+		}
+		delete textureList[i];            // free the Texture object
+	}
+	textureList.clear();
+	textureID.clear();
 }

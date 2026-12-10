@@ -239,14 +239,16 @@ void StaticMesh::draw(Core* core, Matrix& world, Matrix& vp)
 	shader.apply(core);
 	for (int i = 0; i < meshes.size(); i++)
 	{
+		shader.updateTexturePS(core, "tex", textures->heapOffset(textureIDs[i]));
 		meshes[i]->draw(core);
 	}
 
 }
-void StaticMesh::init(Core* core, const std::string filename)
+void StaticMesh::init(Core* core, const std::string filename, TextureManager* _textures)
 {
 	GEMLoader::GEMModelLoader loader;
 	std::vector <GEMLoader::GEMMesh> gemmeshes;
+	textures = _textures;
 	loader.load(filename, gemmeshes);
 	for (int i = 0; i < gemmeshes.size(); i++) {
 		Mesh* mesh = new Mesh();
@@ -257,6 +259,8 @@ void StaticMesh::init(Core* core, const std::string filename)
 			memcpy(&v, &gemmeshes[i].verticesStatic[j], sizeof(STATIC_VERTEX));
 			vertices.push_back(v);
 		}
+		std::string albedo = gemmeshes[i].material.find("albedo").getValue();
+		textureIDs.push_back(textures->load(core, TextureManager::texturePath(filename, albedo)));
 		mesh->init(core, vertices, gemmeshes[i].indices);
 		meshes.push_back(mesh);
 	}

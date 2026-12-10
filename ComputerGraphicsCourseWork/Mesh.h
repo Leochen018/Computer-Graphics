@@ -2,6 +2,7 @@
 #include "Math.h"
 #include "Core.h"
 #include "Reflection.h"
+#include "Texture.h"
 #include <vector>
 #include <string>
 
@@ -92,11 +93,13 @@ public:
 	ID3DBlob* pixelShader;
 	PSOManager psos;
 	Shader shader;
+	std::vector<unsigned int> textureIDs;
+	TextureManager* textures = nullptr;
 
 	std::string file(std::string filename);
 	void compileShader();
 	void draw(Core* core, Matrix& world, Matrix& vp);
-	void init(Core* core, const std::string filename);
+	void init(Core* core, const std::string filename, TextureManager* _textures);
 };
 class Plane
 {

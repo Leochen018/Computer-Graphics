@@ -3,6 +3,7 @@
 #include <dxgi1_6.h>
 #include <d3dcompiler.h>
 #include <vector>
+#include <string>
 #pragma comment ( lib , "d3d12" )
 #pragma comment ( lib , "dxgi" )
 #pragma comment ( lib , "d3dcompiler.lib" )
@@ -139,7 +140,6 @@ public:
 
 	void init(HWND hwnd, int _width, int _height)
 	{
-		srvHeap.init (device, 16384);
 		IDXGIAdapter1* adapterf;
 		std::vector <IDXGIAdapter1*> adapters;
 		IDXGIFactory6* factory = NULL;
@@ -176,7 +176,7 @@ public:
 		computeQueueDesc.Type = D3D12_COMMAND_LIST_TYPE_COMPUTE;
 		device->CreateCommandQueue(&computeQueueDesc, IID_PPV_ARGS(&computeQueue));
 
-
+		srvHeap.init(device, 16384);
 		DXGI_SWAP_CHAIN_DESC1 scDesc = {};
 		scDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 		scDesc.Width = _width;

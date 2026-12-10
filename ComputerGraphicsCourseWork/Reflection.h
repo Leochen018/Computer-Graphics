@@ -76,6 +76,8 @@ class Shader
 	public:
 		std::vector<ConstantBuffer> vsConstantBuffers;
 		std::vector<ConstantBuffer> psConstantBuffers;
+		std::map<std::string, int> textureBindPoints;
+
 
 		void reflect(Core* core, ID3DBlob* shader, std::vector<ConstantBuffer>& buffers)
 		{
@@ -107,6 +109,15 @@ class Shader
 				buffers.push_back(buffer);
 
 			}
+			for (int i = 0; i < desc.BoundResources; i++)
+			{
+				D3D12_SHADER_INPUT_BIND_DESC bindDesc;
+				reflection->GetResourceBindingDesc(i, &bindDesc);
+				if (bindDesc.Type == D3D_SIT_TEXTURE)
+				{
+					textureBindPoints.insert({ bindDesc.Name , bindDesc.BindPoint });
+				}
+			}
 		
 
 		}
@@ -123,6 +134,12 @@ class Shader
 				core->getCommandList()->SetGraphicsRootConstantBufferView(1, psConstantBuffers[i].getGPUAddress());
 				psConstantBuffers[i].next();
 			}
+		}
+		void updateTexturePS(Core* core, std::string name, int heapOffset) {
+			UINT bindPoint = textureBindPoints[name];
+			D3D12_GPU_DESCRIPTOR_HANDLE handle = core->srvHeap.gpuHandle;
+			handle.ptr = handle.ptr + (UINT64)(heapOffset - bindPoint) * (UINT64)core->srvHeap.incrementSize;
+			core->getCommandList()->SetGraphicsRootDescriptorTable(2, handle);
 		}
 
 };

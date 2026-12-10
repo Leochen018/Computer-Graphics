@@ -26,6 +26,9 @@ public:
 
 	ID3DBlob* vertexShader;
 	ID3DBlob* pixelShader;
+
+	std::vector<unsigned int> textureIDs;
+	TextureManager* textures;
 	
 	std::string file(std::string filename)
 	{
@@ -60,11 +63,12 @@ public:
 			exit(0);
 		}
 	}
-	void init(Core* core, std::string filename)
+	void init(Core* core, std::string filename, TextureManager* _textures)
 	{
 		GEMLoader::GEMModelLoader loader;
 		std::vector <GEMLoader::GEMMesh> gemmeshes;
 		GEMLoader::GEMAnimation gemanimation;
+		textures = _textures;
 		loader.load(filename, gemmeshes, gemanimation);
 		listAnimationNames(gemanimation);
 		for (int i = 0; i < gemmeshes.size(); i++) {
@@ -75,6 +79,9 @@ public:
 				memcpy(&v, &gemmeshes[i].verticesAnimated[j], sizeof(ANIMATED_VERTEX));
 				vertices.push_back(v);
 			}
+			//looks up the property by name and return string
+			std::string albedo = gemmeshes[i].material.find("albedo").getValue();
+			textureIDs.push_back(textures->load(core, TextureManager::texturePath(filename, albedo)));
 			mesh.init(core, vertices, gemmeshes[i].indices);
 			meshes.push_back(mesh);
 		}
@@ -128,6 +135,7 @@ public:
 		shader.apply(core);
 		for (int i = 0; i < meshes.size(); i++)
 		{
+			shader.updateTexturePS(core, "tex" , textures->heapOffset(textureIDs[i]));
 			meshes[i].draw(core);
 		}
 	}
@@ -140,24 +148,22 @@ public:
 		Core core;
 		Timer timer; //need gamesengineeringbase.h deltatime
 		
-		//StaticMesh staticMesh;
-		
+		StaticMesh staticMesh;
 		window.create(1024, 1024, "My Window");
 		core.init(window.hwnd, 1024, 1024);
 
-		Texture trexTex;
-		trexTex.init(&core, "../Models/TRex/Textures/T-rex_Base_Color_alb.png");
+		TextureManager textures;
 	
-		//staticMesh.init(&core, "../Models/Models/APC_001.gem");
+		staticMesh.init(&core, "../Models/Models/APC_001.gem", &textures);
 
 		AnimatedModel trex;
-		trex.init(&core, "../Models/TRex/TRex.gem");
+		trex.init(&core, "../Models/TRex/TRex.gem", & textures);
 
 		float time = 0.0f;
 		Matrix proj = Matrix::perspectiveProjMatrix(60, 1.0f, 100.0f, 0.1f);
 
 		//testing Trex animations
-		float distanceToTarget = 2.0f;   // pretend player is far away
+		float distanceToTarget = 20.0f;   // pretend player is far away
 		float trexHealth = 100.0f;
 
 		AnimationController trexController;
@@ -172,8 +178,6 @@ public:
 
 			core.beginFrame();
 			window.processMessages();
-
-			trexController.update(dt, distanceToTarget, trexHealth);
 
 			if (window.keys[VK_ESCAPE] == 1)
 			{
@@ -192,13 +196,18 @@ public:
 			trexController.update(dt, distanceToTarget, trexHealth);
 			Matrix trexW = Matrix::Translate(0,0,0) * Matrix::Scale(0.02f, 0.02f, 0.02f);              // position at 0,0,0 with scale 0.02
 			trex.draw(&core, trexW, vp, &trexController.instance);
+
+			Matrix apcW = Matrix::Translate(10, 0, 0) * Matrix::Scale(0.01f, 0.01f, 0.01f);
+			staticMesh.draw(&core, apcW, vp);
 			
 
 			core.finishFrame();
 
 		
 		}
+
 		core.flushGraphicsQueue();
+		textures.release();
 		return 0;
 
 	}
