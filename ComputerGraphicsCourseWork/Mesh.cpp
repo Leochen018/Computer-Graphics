@@ -318,7 +318,6 @@ void Plane::init(Core* core)
 	mesh.init(core, vertices, indices);
 
 	compileShader();
-	compileShader();
 	shader.reflect(core, vertexShader, shader.vsConstantBuffers);
 	shader.reflect(core, pixelShader, shader.psConstantBuffers);
 	psos.createPSO(core, "Plane", vertexShader, pixelShader, mesh.inputLayoutDesc);

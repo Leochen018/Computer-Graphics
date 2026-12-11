@@ -1,6 +1,8 @@
 Texture2D tex : register(t0);
 SamplerState samplerLinear : register(s0);
 
+static const float PI = 3.14159265f;
+
 struct PS_INPUT
 {
 float4 Pos : SV_POSITION;
@@ -11,6 +13,16 @@ float2 TexCoords : TEXCOORD;
 
 float4 PS(PS_INPUT input) : SV_Target0
 {
- float4 colour = tex.Sample(samplerLinear, input.TexCoords);
- return float4(colour.rgb, 1.0);
+	float4 albedo = tex.Sample(samplerLinear, input.TexCoords);
+	if(albedo.a < 0.5)
+	{
+		discard;
+	}
+	float3 omega_i = normalize(float3(1.0, 1.0, 0.0));          // direction TO the light
+	float3 N = normalize(input.Normal);
+	float3 L = float3(1.0, 1.0, 1.0);                      // white light
+    float3 ambient = float3(0.5, 0.5, 0.5);
+
+	float3 colour = (albedo.rgb / PI) * (L * max(dot(omega_i, N), 0.0) + ambient);
+	return float4(colour, 1.0);
 }

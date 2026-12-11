@@ -153,7 +153,9 @@ public:
 		core.init(window.hwnd, 1024, 1024);
 
 		TextureManager textures;
-	
+		
+		StaticMesh tree;
+		tree.init(&core, "../Models/Trees/fir.gem", &textures);
 		staticMesh.init(&core, "../Models/Models/APC_001.gem", &textures);
 
 		AnimatedModel trex;
@@ -163,7 +165,7 @@ public:
 		Matrix proj = Matrix::perspectiveProjMatrix(60, 1.0f, 100.0f, 0.1f);
 
 		//testing Trex animations
-		float distanceToTarget = 20.0f;   // pretend player is far away
+		float distanceToTarget = 50.0f;   // pretend player is far away
 		float trexHealth = 100.0f;
 
 		AnimationController trexController;
@@ -194,12 +196,14 @@ public:
 
 			
 			trexController.update(dt, distanceToTarget, trexHealth);
-			Matrix trexW = Matrix::Translate(0,0,0) * Matrix::Scale(0.02f, 0.02f, 0.02f);              // position at 0,0,0 with scale 0.02
+			Matrix trexW = Matrix::Translate(20,0,0) * Matrix::Scale(0.02f, 0.02f, 0.02f);              // position at 0,0,0 with scale 0.02
 			trex.draw(&core, trexW, vp, &trexController.instance);
 
-			Matrix apcW = Matrix::Translate(10, 0, 0) * Matrix::Scale(0.01f, 0.01f, 0.01f);
+			Matrix apcW = Matrix::Translate(0, 0, 0) * Matrix::RotateY(M_PI / 2.0f) * Matrix::Scale(0.01f, 0.01f, 0.01f);
 			staticMesh.draw(&core, apcW, vp);
 			
+			Matrix treeW = Matrix::Translate(-10, 0, 0) * Matrix::Scale(0.007f, 0.007f, 0.007f);
+			tree.draw(&core, treeW, vp);
 
 			core.finishFrame();
 
