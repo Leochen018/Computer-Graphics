@@ -5,6 +5,8 @@
 #include <string>
 #include <map>
 #include <vector>
+#include <fstream>
+#include <sstream>
 
 struct ConstantBufferVariable
 {
@@ -77,6 +79,8 @@ class Shader
 		std::vector<ConstantBuffer> vsConstantBuffers;
 		std::vector<ConstantBuffer> psConstantBuffers;
 		std::map<std::string, int> textureBindPoints;
+		ID3DBlob* vertexShader = nullptr;
+		ID3DBlob* pixelShader = nullptr;
 
 
 		void reflect(Core* core, ID3DBlob* shader, std::vector<ConstantBuffer>& buffers)
@@ -141,6 +145,82 @@ class Shader
 			handle.ptr = handle.ptr + (UINT64)(heapOffset - bindPoint) * (UINT64)core->srvHeap.incrementSize;
 			core->getCommandList()->SetGraphicsRootDescriptorTable(2, handle);
 		}
+		static std::string readFile(const std::string& filename)
+		{
+			std::ifstream f(filename);
+			std::stringstream buffer;
+			buffer << f.rdbuf();
+			return buffer.str();
+		}
+		ID3DBlob* compileShader(const std::string& filename, const char* entry, const char* target)
+		{
+			std::string source = readFile(filename);
+			ID3DBlob* blob = nullptr;
+			ID3DBlob* status = nullptr;
+			HRESULT hr = D3DCompile(source.c_str(), source.size(), filename.c_str(), NULL, NULL,
+				entry, target, 0, 0, &blob, &status);
+			if (FAILED(hr))
+			{
+				const char* msg;
+				if (status)
+				{
+					msg = (char*)status->GetBufferPointer();
+				}
+				else
+				{
+					msg = "File not found or empty";
+				}
+				MessageBoxA(NULL, msg, filename.c_str(), 0);
+				exit(0);
+			}
+			return blob;
+		}
 
+		void init(Core* core, const std::string& vsFile, const std::string& psFile)
+		{
+			vertexShader = compileShader(vsFile, "VS", "vs_5_0");
+			pixelShader = compileShader(psFile, "PS", "ps_5_0");
+			reflect(core, vertexShader, vsConstantBuffers);
+			reflect(core, pixelShader, psConstantBuffers);
+		}
+
+};
+class ShaderManager
+{
+public:
+	std::map<std::string, Shader*> shaders;
+	Shader* load(Core* core, const std::string& name, const std::string& vsFile, const std::string& psFile)
+	{
+		auto it = shaders.find(name);
+		if (it != shaders.end())
+		{
+			return it->second;             // already compiled: share it
+		}
+		Shader* shader = new Shader();
+		shader->init(core, vsFile, psFile);  // compile + reflect, once
+		shaders.insert({ name, shader });
+		return shader;
+	}
+
+	Shader* find(const std::string& name)
+	{
+		auto it = shaders.find(name);
+		if (it == shaders.end())
+		{
+			return nullptr;
+		}
+		return it->second;
+	}
+
+	void release()
+	{
+		for (auto& pair : shaders)
+		{
+			if (pair.second->vertexShader) pair.second->vertexShader->Release();
+			if (pair.second->pixelShader)  pair.second->pixelShader->Release();
+			delete pair.second;
+		}
+		shaders.clear();
+	}
 };
 

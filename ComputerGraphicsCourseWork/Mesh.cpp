@@ -206,45 +206,20 @@ void Mesh::draw(Core* core)
 	core->getCommandList()->IASetIndexBuffer(&ibView);
 	core->getCommandList()->DrawIndexedInstanced(numMeshIndices, 1, 0, 0, 0);
 }
-
-std::string StaticMesh::file(std::string filename)
-{
-	std::ifstream file(filename);
-	std::stringstream buffer;
-	buffer << file.rdbuf();
-	return buffer.str();
-}
-void StaticMesh::compileShader()
-{
-	std::string vertexShaderStr = file("vertex_shader.txt");
-	std::string pixelShaderStr = file("pixel_shader.txt");
-	ID3DBlob* status;
-	HRESULT hr = D3DCompile(vertexShaderStr.c_str(), strlen(vertexShaderStr.c_str()), NULL,
-		NULL, NULL, "VS", "vs_5_0", 0, 0, &vertexShader, &status);
-
-	hr = D3DCompile(pixelShaderStr.c_str(), strlen(pixelShaderStr.c_str()), NULL, NULL,
-		NULL, "PS", "ps_5_0", 0, 0, &pixelShader, &status);
-
-	if (FAILED(hr))
-	{
-		MessageBoxA(NULL, (char*)status->GetBufferPointer(), "Shader Compile Error", 0);
-		exit(0);
-	}
-}
 void StaticMesh::draw(Core* core, Matrix& world, Matrix& vp)
 {
 	psos.bind(core, "StaticMesh");
-	shader.vsConstantBuffers[0].update("W", &world);   // ← slide line 1
-	shader.vsConstantBuffers[0].update("VP", &vp);     // ← slide line 2
-	shader.apply(core);
+	shader->vsConstantBuffers[0].update("W", &world);   //  slide line 1
+	shader->vsConstantBuffers[0].update("VP", &vp);     //  slide line 2
+	shader->apply(core);
 	for (int i = 0; i < meshes.size(); i++)
 	{
-		shader.updateTexturePS(core, "tex", textures->heapOffset(textureIDs[i]));
+		shader->updateTexturePS(core, "tex", materialOffsets[i]);
 		meshes[i]->draw(core);
 	}
 
 }
-void StaticMesh::init(Core* core, const std::string filename, TextureManager* _textures)
+void StaticMesh::init(Core* core, const std::string filename, TextureManager* _textures, ShaderManager* shaders)
 {
 	GEMLoader::GEMModelLoader loader;
 	std::vector <GEMLoader::GEMMesh> gemmeshes;
@@ -260,14 +235,23 @@ void StaticMesh::init(Core* core, const std::string filename, TextureManager* _t
 			vertices.push_back(v);
 		}
 		std::string albedo = gemmeshes[i].material.find("albedo").getValue();
-		textureIDs.push_back(textures->load(core, TextureManager::texturePath(filename, albedo)));
+
+		std::string nh = gemmeshes[i].material.find("nh").getValue();
+
+		unsigned int albedoID = textures->load(core, TextureManager::texturePath(filename, albedo), true); //sRGB colour
+		unsigned int normalID = textures->load(core, TextureManager::texturePath(filename, nh), false); // linear data
+		textureIDs.push_back(albedoID);
+
+
+		int first = textures->find(albedoID)->createSRV(core);   // t0
+		textures->find(normalID)->createSRV(core);
+		materialOffsets.push_back(first);
+
 		mesh->init(core, vertices, gemmeshes[i].indices);
 		meshes.push_back(mesh);
 	}
-	compileShader();
-	shader.reflect(core, vertexShader, shader.vsConstantBuffers);
-	shader.reflect(core, pixelShader, shader.psConstantBuffers);
-	psos.createPSO(core, "StaticMesh", vertexShader, pixelShader, meshes[0]->inputLayoutDesc);
+	shader = shaders->load(core, "Static", "vertex_shader.txt", "pixel_shader.txt");
+	psos.createPSO(core, "StaticMesh", shader->vertexShader, shader->pixelShader, meshes[0]->inputLayoutDesc);
 }
 STATIC_VERTEX addVertex(Vec3 p, Vec3 n, float tu, float tv)
 {

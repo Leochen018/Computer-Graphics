@@ -89,17 +89,16 @@ class StaticMesh
 {
 public:
 	std::vector<Mesh*> meshes;
-	ID3DBlob* vertexShader;
-	ID3DBlob* pixelShader;
+
 	PSOManager psos;
-	Shader shader;
+	Shader* shader = nullptr;
 	std::vector<unsigned int> textureIDs;
+	std::vector<unsigned int> materialOffsets;
 	TextureManager* textures = nullptr;
 
-	std::string file(std::string filename);
-	void compileShader();
 	void draw(Core* core, Matrix& world, Matrix& vp);
-	void init(Core* core, const std::string filename, TextureManager* _textures);
+	void init(Core* core, const std::string filename, TextureManager* _textures, ShaderManager* shaders);
+
 };
 class Plane
 {

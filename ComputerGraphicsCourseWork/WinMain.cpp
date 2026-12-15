@@ -22,21 +22,13 @@ public:
 	std::vector <Mesh> meshes;
 	Animation animation;
 	PSOManager psos;
-	Shader shader;
-
-	ID3DBlob* vertexShader;
-	ID3DBlob* pixelShader;
+	Shader* shader = nullptr;
 
 	std::vector<unsigned int> textureIDs;
+	std::vector<unsigned int> materialOffsets;
 	TextureManager* textures;
 	
-	std::string file(std::string filename)
-	{
-		std::ifstream f(filename);
-		std::stringstream buffer;
-		buffer << f.rdbuf();
-		return buffer.str();
-	}
+
 
 	void listAnimationNames(const GEMLoader::GEMAnimation& gemanimation)
 	{
@@ -46,24 +38,8 @@ public:
 			OutputDebugStringA((gemanimation.animations[i].name + "\n").c_str());
 		}
 	}
-	void compileShader()
-	{
-		std::string vertexShaderStr = file("Animated_vertex_shader.txt");
-		std::string pixelShaderStr = file("pixel_shader.txt");
-		ID3DBlob* status;
-		HRESULT hr = D3DCompile(vertexShaderStr.c_str(), strlen(vertexShaderStr.c_str()), NULL,
-			NULL, NULL, "VS", "vs_5_0", 0, 0, &vertexShader, &status);
-
-		hr = D3DCompile(pixelShaderStr.c_str(), strlen(pixelShaderStr.c_str()), NULL, NULL,
-			NULL, "PS", "ps_5_0", 0, 0, &pixelShader, &status);
-
-		if (FAILED(hr))
-		{
-			MessageBoxA(NULL, (char*)status->GetBufferPointer(), "Shader Compile Error", 0);
-			exit(0);
-		}
-	}
-	void init(Core* core, std::string filename, TextureManager* _textures)
+	
+	void init(Core* core, std::string filename, TextureManager* _textures, ShaderManager* shaders)
 	{
 		GEMLoader::GEMModelLoader loader;
 		std::vector <GEMLoader::GEMMesh> gemmeshes;
@@ -81,7 +57,17 @@ public:
 			}
 			//looks up the property by name and return string
 			std::string albedo = gemmeshes[i].material.find("albedo").getValue();
-			textureIDs.push_back(textures->load(core, TextureManager::texturePath(filename, albedo)));
+			std::string nh = gemmeshes[i].material.find("nh").getValue();
+			unsigned int albedoID = textures->load(core, TextureManager::texturePath(filename, albedo), true);   // sRGB colour
+			unsigned int normalID = textures->load(core, TextureManager::texturePath(filename, nh), false); //linear data
+			textureIDs.push_back(albedoID);
+
+
+			int first = textures->find(albedoID)->createSRV(core);   // t0
+			textures->find(normalID)->createSRV(core);
+			materialOffsets.push_back(first);
+
+
 			mesh.init(core, vertices, gemmeshes[i].indices);
 			meshes.push_back(mesh);
 		}
@@ -119,23 +105,21 @@ public:
 			}
 			animation.animations.insert({ name, aseq });
 		}
-		compileShader();
-		shader.reflect(core, vertexShader, shader.vsConstantBuffers);
-		shader.reflect(core, pixelShader, shader.psConstantBuffers);
-		psos.createPSO(core, "AnimatedModel", vertexShader, pixelShader, VertexLayoutCache::getAnimatedLayout());
+		shader = shaders->load(core, "Animated", "animated_vertex_shader.txt", "pixel_shader.txt");
+		psos.createPSO(core, "AnimatedModel", shader->vertexShader, shader->pixelShader, VertexLayoutCache::getAnimatedLayout());
 	}
 	// add a shader manager
 	void draw(Core* core, Matrix& w, Matrix& vp, AnimationInstance* instance)
 	{
 		psos.bind(core, "AnimatedModel");
-		shader.vsConstantBuffers[0].update("W", &w);
-		shader.vsConstantBuffers[0].update("VP", &vp);
-		shader.vsConstantBuffers[0].update("bones", instance->matrices);
+		shader->vsConstantBuffers[0].update("W", &w);
+		shader->vsConstantBuffers[0].update("VP", &vp);
+		shader->vsConstantBuffers[0].update("bones", instance->matrices);
 
-		shader.apply(core);
+		shader->apply(core);
 		for (int i = 0; i < meshes.size(); i++)
 		{
-			shader.updateTexturePS(core, "tex" , textures->heapOffset(textureIDs[i]));
+			shader->updateTexturePS(core, "tex" , materialOffsets[i]);
 			meshes[i].draw(core);
 		}
 	}
@@ -153,31 +137,50 @@ public:
 		core.init(window.hwnd, 1024, 1024);
 
 		TextureManager textures;
+		ShaderManager shaders; 
 		
 		StaticMesh tree;
-		tree.init(&core, "../Models/Trees/fir.gem", &textures);
-		staticMesh.init(&core, "../Models/Models/APC_001.gem", &textures);
+		tree.init(&core, "../Models/Trees/willow.gem", &textures,&shaders);
+		staticMesh.init(&core, "../Models/Models/APC_001.gem", &textures,&shaders);
 
 		AnimatedModel trex;
-		trex.init(&core, "../Models/TRex/TRex.gem", & textures);
+		trex.init(&core, "../Models/TRex/TRex.gem", &textures, &shaders);
+		Vec3 trexPos(0.0f, 0.0f, 0.0f);   // where the TRex stands
+		float trexYaw = 0.0f;               // which way the Trex faces 
+		const float trexWalkSpeed = 2.0f;  
+		const float trexRunSpeed = 8.0f;   
+		const float trexTurnSpeed = 2.5f;  
+		const float trexStopDistance = 4.0f;
 
 		float time = 0.0f;
 		Matrix proj = Matrix::perspectiveProjMatrix(60, 1.0f, 100.0f, 0.1f);
 
-		//testing Trex animations
-		float distanceToTarget = 50.0f;   // pretend player is far away
 		float trexHealth = 100.0f;
 
 		AnimationController trexController;
 		trexController.init(&trex.animation);
 		trexController.names = AnimationNames::TRex();
+
+
+		// Player and Camera state
+		Vec3 playerPos(0.0f, 0.0f, -24.0f);   // feet position
+		float eyeHeight = 2.0f;
+		float yaw = 0.0f;                     // in radians, 0 = looking down +Z
+		float pitch = -0.3f;                  // looking down
+		const float mouseSensitivity = 0.0025f;   // radians per mouse count
+		const float pitchLimit = 1.55f;           // stops the camera flipping over
+
+		timer.reset();
 	
 		while (true)
 		{
 			float dt = timer.dt();
 
+			if (dt > 0.1f)
+			{
+				dt = 0.1f;
+			}
 			time += dt;
-
 			core.beginFrame();
 			window.processMessages();
 
@@ -185,24 +188,80 @@ public:
 			{
 				break;
 			}
-
-
 			core.beginRenderPass();
 
 			
-			Vec3 from = Vec3(0, 10, -20); // camera position
-			Matrix v = Matrix::lookAt(from, Vec3(0, 1, 0), Vec3(0, 1, 0));
+			// 1) mouse -> yaw / pitch
+			int dx, dy;
+			window.getMouseMovement(dx,dy);
+			if (window.isMouseLocked)
+			{
+				yaw += dx * mouseSensitivity;   // mouse right -> turn right
+				pitch -= dy * mouseSensitivity;   // mouse up (dy < 0) -> look up
+				if (pitch > pitchLimit)
+				{
+					pitch = pitchLimit;
+				}
+				if (pitch < -pitchLimit)
+				{
+					pitch = -pitchLimit;
+				}
+			}
+			// 2) yaw / pitch->look direction
+			Vec3 lookDirection(sinf(yaw) * cosf(pitch),sinf(pitch),cosf(yaw) * cosf(pitch));
+
+			// 3) movement directions on the ground (pitch ignored, so looking down doesn't slow you)
+			Vec3 forward(sinf(yaw), 0.0f, cosf(yaw));
+			Vec3 right(cosf(yaw), 0.0f, -sinf(yaw));   // = up x forward
+
+
+
+			// 4) keys -> wish direction
+			Vec3 moveDirection(0, 0, 0);
+			if (window.keys['W'])
+			{
+				moveDirection = moveDirection + forward;
+			}
+			if (window.keys['S'])
+			{
+				moveDirection = moveDirection - forward;
+			}
+			if (window.keys['D'])
+			{
+				moveDirection = moveDirection + right;
+			}
+			if (window.keys['A'])
+			{
+				moveDirection = moveDirection - right;
+			}
+			moveDirection = moveDirection.Normalize();
+
+			float speed = window.keys[VK_SHIFT] ? 12.0f : 6.0f;
+
+
+			// 5) move 
+			playerPos = playerPos + moveDirection * (speed * dt);
+
+			// distance from Trex to player for the trex animation
+			Vec3 toPlayer = playerPos - trexPos;
+			toPlayer.y = 0.0f;
+			float distanceToTarget = toPlayer.Length();
+
+			// 6) camera
+			Vec3 cameraPos = playerPos + Vec3(0.0f, eyeHeight, 0.0f);
+			Matrix v = Matrix::lookAt(cameraPos, cameraPos + lookDirection, Vec3(0, 1, 0));
+
 			Matrix vp = proj * v;
 
 			
 			trexController.update(dt, distanceToTarget, trexHealth);
-			Matrix trexW = Matrix::Translate(20,0,0) * Matrix::Scale(0.02f, 0.02f, 0.02f);              // position at 0,0,0 with scale 0.02
+			Matrix trexW = Matrix::Translate(trexPos.x, trexPos.y, trexPos.z) * Matrix::Scale(0.02f, 0.02f, 0.02f);              // position at 0,0,0 with scale 0.02
 			trex.draw(&core, trexW, vp, &trexController.instance);
 
-			Matrix apcW = Matrix::Translate(0, 0, 0) * Matrix::RotateY(M_PI / 2.0f) * Matrix::Scale(0.01f, 0.01f, 0.01f);
+			Matrix apcW = Matrix::Translate(8, 0, 0) * Matrix::RotateY(M_PI / 2.0f) * Matrix::Scale(0.01f, 0.01f, 0.01f);
 			staticMesh.draw(&core, apcW, vp);
 			
-			Matrix treeW = Matrix::Translate(-10, 0, 0) * Matrix::Scale(0.007f, 0.007f, 0.007f);
+			Matrix treeW = Matrix::Translate(-8, 0, 0) * Matrix::Scale(0.007f, 0.007f, 0.007f);
 			tree.draw(&core, treeW, vp);
 
 			core.finishFrame();
@@ -212,6 +271,7 @@ public:
 
 		core.flushGraphicsQueue();
 		textures.release();
+		shaders.release();
 		return 0;
 
 	}

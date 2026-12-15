@@ -2,12 +2,21 @@
 #include "stb_image.h"
 #include "Texture.h"
 
-void Texture::init(Core* core, const std::string& filename)
+void Texture::init(Core* core, const std::string& filename, bool srgb)
 {
+	if (srgb)
+	{
+		format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+	}
+	else
+	{
+		format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	}
 	int width = 0;
 	int height = 0;
 	int channels = 0;
 	unsigned char* texels = stbi_load(filename.c_str(), &width, &height, &channels, 0);
+	
 	if (texels == NULL) 
 	{
 		MessageBoxA(NULL, filename.c_str(), "Texture not found", 0); return;
@@ -34,7 +43,6 @@ void Texture::init(Core* core, const std::string& filename)
 }
 void Texture::upload(Core* core, int width, int height, int channels, void* data)
 {
-	DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
 
 	D3D12_HEAP_PROPERTIES heapDesc;
 	memset(&heapDesc, 0, sizeof(D3D12_HEAP_PROPERTIES));
@@ -58,10 +66,24 @@ void Texture::upload(Core* core, int width, int height, int channels, void* data
 	unsigned long long size;
 	D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint;
 	core->device->GetCopyableFootprints(&desc, 0, 1, 0, &footprint, NULL, NULL, &size);
+
 	unsigned int alignedWidth = ((width * channels) + 255) & ~255;
 	core->uploadResource(tex, data, alignedWidth * height,
 		D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, &footprint);
 
+	//D3D12_CPU_DESCRIPTOR_HANDLE srvHandle = core->srvHeap.getNextCPUHandle();
+	//D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+	//srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+	//srvDesc.Format = format;
+	//srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+	//srvDesc.Texture2D.MipLevels = 1;
+	//core->device->CreateShaderResourceView(tex, &srvDesc, srvHandle);
+	//heapOffset = core->srvHeap.used - 1;
+	heapOffset = createSRV(core);
+	
+}
+int Texture::createSRV(Core* core)
+{
 	D3D12_CPU_DESCRIPTOR_HANDLE srvHandle = core->srvHeap.getNextCPUHandle();
 	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
 	srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
@@ -69,16 +91,14 @@ void Texture::upload(Core* core, int width, int height, int channels, void* data
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
 	srvDesc.Texture2D.MipLevels = 1;
 	core->device->CreateShaderResourceView(tex, &srvDesc, srvHandle);
-	heapOffset = core->srvHeap.used - 1;
-
-	
+	return core->srvHeap.used - 1;
 }
-unsigned int TextureManager::load(Core* core, const std::string& filename)
+unsigned int TextureManager::load(Core* core, const std::string& filename, bool srgb)
 {
 	if (textureID.count(filename) == 0)
 	{
 		Texture* texture = new Texture();
-		texture->init(core, filename);
+		texture->init(core, filename,srgb);
 		textureList.push_back(texture);
 		unsigned int id = static_cast<unsigned int>(textureList.size() - 1);
 		textureID.insert({ filename, id });
@@ -93,6 +113,10 @@ std::string TextureManager::texturePath(const std::string& modelFile, const std:
 }
 Texture* TextureManager::find(unsigned int id)
 {
+	//if (id >= textureList.size())
+	//{
+	//	return nullptr;
+	//}
 	return textureList[id];
 }
 
