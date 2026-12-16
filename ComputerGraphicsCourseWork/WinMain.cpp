@@ -146,7 +146,7 @@ public:
 		AnimatedModel trex;
 		trex.init(&core, "../Models/TRex/TRex.gem", &textures, &shaders);
 		Vec3 trexPos(0.0f, 0.0f, 0.0f);   // where the TRex stands
-		float trexYaw = 0.0f;               // which way the Trex faces 
+		float trexAngle = 0.0f;               // which way the Trex faces 
 		const float trexWalkSpeed = 2.0f;  
 		const float trexRunSpeed = 8.0f;   
 		const float trexTurnSpeed = 2.5f;  
@@ -239,7 +239,7 @@ public:
 			float speed = window.keys[VK_SHIFT] ? 12.0f : 6.0f;
 
 
-			// 5) move 
+			// move 
 			playerPos = playerPos + moveDirection * (speed * dt);
 
 			// distance from Trex to player for the trex animation
@@ -247,7 +247,7 @@ public:
 			toPlayer.y = 0.0f;
 			float distanceToTarget = toPlayer.Length();
 
-			// 6) camera
+			// camera
 			Vec3 cameraPos = playerPos + Vec3(0.0f, eyeHeight, 0.0f);
 			Matrix v = Matrix::lookAt(cameraPos, cameraPos + lookDirection, Vec3(0, 1, 0));
 
@@ -255,7 +255,52 @@ public:
 
 			
 			trexController.update(dt, distanceToTarget, trexHealth);
-			Matrix trexW = Matrix::Translate(trexPos.x, trexPos.y, trexPos.z) * Matrix::Scale(0.02f, 0.02f, 0.02f);              // position at 0,0,0 with scale 0.02
+			AnimState trexState = trexController.state;
+
+			if ((trexState == AnimState::Walk || trexState == AnimState::Run ||
+				trexState == AnimState::Roar || trexState == AnimState::Attack) && 
+				distanceToTarget > 0.01f)
+			{
+				float targetAngle = atan2f(toPlayer.x, toPlayer.z);   // the angle that points at the player
+				float diff = targetAngle - trexAngle; // how far the trex has to turn
+				//
+				while (diff > (float)M_PI)
+				{
+					diff -= 2.0f * (float)M_PI;
+				}
+				while (diff < -(float)M_PI)
+				{
+					diff += 2.0f * (float)M_PI;
+				}
+
+				float maxTurn = trexTurnSpeed * dt;
+				if (diff > maxTurn)
+				{
+					diff = maxTurn;
+				}
+				if (diff < -maxTurn)
+				{
+					diff = -maxTurn;
+				}
+				trexAngle += diff;
+
+			}
+			float trexSpeed = 0.0f;
+			if (trexState == AnimState::Walk)
+			{
+				trexSpeed = trexWalkSpeed;
+			}
+			if (trexState == AnimState::Run)
+			{
+				trexSpeed = trexRunSpeed;
+			}
+			if (distanceToTarget > trexStopDistance)
+			{
+				Vec3 trexForward(sinf(trexAngle), 0.0f, cosf(trexAngle));
+				trexPos = trexPos + trexForward * (trexSpeed * dt);
+			}
+			const float trexModelOffset = (float)M_PI;
+			Matrix trexW = Matrix::Translate(trexPos.x, trexPos.y, trexPos.z) * Matrix::RotateY(trexAngle + trexModelOffset)* Matrix::Scale(0.02f, 0.02f, 0.02f);              // position at 0,0,0 with scale 0.02
 			trex.draw(&core, trexW, vp, &trexController.instance);
 
 			Matrix apcW = Matrix::Translate(8, 0, 0) * Matrix::RotateY(M_PI / 2.0f) * Matrix::Scale(0.01f, 0.01f, 0.01f);

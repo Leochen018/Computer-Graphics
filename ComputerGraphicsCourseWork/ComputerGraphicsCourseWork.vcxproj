@@ -151,6 +151,7 @@
     <ClInclude Include="GEMLoader.h" />
     <ClInclude Include="Math.h" />
     <ClInclude Include="Mesh.h" />
+    <ClInclude Include="Physics.h" />
     <ClInclude Include="Reflection.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="stb_image.h" />
