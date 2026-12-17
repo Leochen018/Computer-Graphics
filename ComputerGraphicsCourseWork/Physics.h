@@ -50,8 +50,8 @@ struct PlayerBody
 	AABB box() const
 	{
 		AABB b;
-		b.min = Vec3(position.x - halfWidth, position.y, position.z - halfWidth);
-		b.max = Vec3(position.x + halfWidth, position.y, position.z + halfWidth);
+		b.min = Vec3(position.x - halfWidth, position.y + height, position.z - halfWidth); 
+		b.max = Vec3(position.x + halfWidth, position.y + height, position.z + halfWidth);
 		return b;
 	}
 };
@@ -77,16 +77,54 @@ public:
 			body.velocity.y = jumpSpeed;
 		}
 		body.grounded = false;
-		moveAxis();
+		moveAxis(body, 0, body.velocity.x * dt);
+		moveAxis(body, 1, body.velocity.y * dt);
+		moveAxis(body, 2, body.velocity.z * dt);
+
+		if (body.position.y < 0.0f)   // ground plane at y = 0
+		{
+			body.position.y = 0.0f;
+			body.velocity.y = 0.0f;
+			body.grounded = true;
+		}
+	}
+	void CylinderBox(PlayerBody& body, const Vec3& centre, float radius, float height)
+	{
+		if (body.position.y >= (centre.y + height)) // check if players is above the trex or the object we are drawing a collision box for
+		{
+			return;
+		}
+		Vec3 away = body.position - centre;
+		away.y = 0.0f; //only comparing from above
+		float distance = away.Length();
+
 	}
 private:
-	void moveAxis(PlayerBody& body, int axis, float amount)
+	void moveAxis(PlayerBody& body, int axis, float distance)
 	{
-		body.position.v[axis] += amount; // v[0] = x axis v[1] = y axis. in math class 
+		body.position.v[axis] += distance; // v[0] = x axis v[1] = y axis. in math class 
 
 		for (const AABB& box : colliders)
 		{
 			AABB playerBox = body.box(); // builds the player collision box
+			if (!playerBox.overlaps(box)) // doesnt overlap, check next object's box
+			{
+				continue;
+			}
+			// if we  are overlapping
+			if (distance > 0)
+			{
+				body.position.v[axis] -= (playerBox.max.v[axis] - box.min.v[axis]);
+			}
+			else
+			{
+				body.position.v[axis] += (box.max.v[axis] - playerBox.min.v[axis]);
+			}
+			body.velocity.v[axis] = 0.0f;
+			if (axis == 1 && distance < 0)
+			{
+				body.grounded = true; // 
+			}
 		}
 	}
 

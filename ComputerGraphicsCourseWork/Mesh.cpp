@@ -1,8 +1,8 @@
 #define _USE_MATH_DEFINES
 #include "Mesh.h"
 #include "GEMLoader.h"
-#include <fstream >
-#include <sstream >
+#include <fstream>
+#include <sstream>
 
 void ScreenSpaceTriangle::init(Core* core)
 {
@@ -232,6 +232,9 @@ void StaticMesh::init(Core* core, const std::string filename, TextureManager* _t
 		{
 			STATIC_VERTEX v;
 			memcpy(&v, &gemmeshes[i].verticesStatic[j], sizeof(STATIC_VERTEX));
+			boundsMin = Vec3(fminf(boundsMin.x, v.pos.x), fminf(boundsMin.y, v.pos.y), fminf(boundsMin.z, v.pos.z));
+			boundsMax = Vec3(fmaxf(boundsMax.x, v.pos.x), fmaxf(boundsMax.y, v.pos.y), fmaxf(boundsMax.z, v.pos.z));
+
 			vertices.push_back(v);
 		}
 		std::string albedo = gemmeshes[i].material.find("albedo").getValue();

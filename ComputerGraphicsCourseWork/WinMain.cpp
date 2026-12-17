@@ -10,6 +10,7 @@
 #include "AnimationController.h"
 #include "GEMLoader.h"
 #include "Texture.h"
+#include "Physics.h"
 //do animation controller- good marks
 // do texture manager
 
@@ -142,7 +143,8 @@ public:
 		StaticMesh tree;
 		tree.init(&core, "../Models/Trees/willow.gem", &textures,&shaders);
 		staticMesh.init(&core, "../Models/Models/APC_001.gem", &textures,&shaders);
-
+		Matrix apcW = Matrix::Translate(8, 0, 0) * Matrix::RotateY((float)M_PI / 2.0f) * Matrix::Scale(0.01f, 0.01f, 0.01f);
+		Matrix treeW = Matrix::Translate(-8, 0, 0) * Matrix::Scale(0.007f, 0.007f, 0.007f);
 		AnimatedModel trex;
 		trex.init(&core, "../Models/TRex/TRex.gem", &textures, &shaders);
 		Vec3 trexPos(0.0f, 0.0f, 0.0f);   // where the TRex stands
@@ -163,12 +165,20 @@ public:
 
 
 		// Player and Camera state
-		Vec3 playerPos(0.0f, 0.0f, -24.0f);   // feet position
+		PlayerBody player;
+		player.position = Vec3(0.0f, 0.0f, -24.0f);
 		float eyeHeight = 2.0f;
 		float yaw = 0.0f;                     // in radians, 0 = looking down +Z
 		float pitch = -0.3f;                  // looking down
 		const float mouseSensitivity = 0.0025f;   // radians per mouse count
 		const float pitchLimit = 1.55f;           // stops the camera flipping over
+
+		PhysicsWorld physics;
+		physics.addBox(AABB::transformed(staticMesh.boundsMin, staticMesh.boundsMax, apcW)); //apc collisionbox
+		AABB trunk;
+		trunk.min = Vec3(-8.5f, 0.0f, -0.5f);
+		trunk.max = Vec3(-7.5f, 6.0f, 0.5f);
+		physics.addBox(trunk);
 
 		timer.reset();
 	
@@ -240,8 +250,8 @@ public:
 
 
 			// move 
-			playerPos = playerPos + moveDirection * (speed * dt);
-
+			physics.move(player, moveDirection, speed, window.keys[VK_SPACE], dt);
+			Vec3 playerPos = player.position;
 			// distance from Trex to player for the trex animation
 			Vec3 toPlayer = playerPos - trexPos;
 			toPlayer.y = 0.0f;
@@ -303,10 +313,8 @@ public:
 			Matrix trexW = Matrix::Translate(trexPos.x, trexPos.y, trexPos.z) * Matrix::RotateY(trexAngle + trexModelOffset)* Matrix::Scale(0.02f, 0.02f, 0.02f);              // position at 0,0,0 with scale 0.02
 			trex.draw(&core, trexW, vp, &trexController.instance);
 
-			Matrix apcW = Matrix::Translate(8, 0, 0) * Matrix::RotateY(M_PI / 2.0f) * Matrix::Scale(0.01f, 0.01f, 0.01f);
 			staticMesh.draw(&core, apcW, vp);
 			
-			Matrix treeW = Matrix::Translate(-8, 0, 0) * Matrix::Scale(0.007f, 0.007f, 0.007f);
 			tree.draw(&core, treeW, vp);
 
 			core.finishFrame();

@@ -5,7 +5,7 @@
 #include "Texture.h"
 #include <vector>
 #include <string>
-
+#include <cfloat>
 struct PRIM_VERTEX
 {
 	Vec3 position;
@@ -95,6 +95,9 @@ public:
 	std::vector<unsigned int> textureIDs;
 	std::vector<unsigned int> materialOffsets;
 	TextureManager* textures = nullptr;
+	Vec3 boundsMin = Vec3(FLT_MAX, FLT_MAX, FLT_MAX);
+	Vec3 boundsMax = Vec3(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+
 
 	void draw(Core* core, Matrix& world, Matrix& vp);
 	void init(Core* core, const std::string filename, TextureManager* _textures, ShaderManager* shaders);
