@@ -64,6 +64,8 @@ extern "C" {
 
 		Skybox sky;
 		sky.init(&core, &shaders, "../Models/Sky/");
+		Ground ground;
+		ground.init(&core, &textures, &shaders, "../Models/Ground/", 200.0f, 40.0f);
 
 		timer.reset();
 	
@@ -155,6 +157,7 @@ extern "C" {
 			trex.update(dt,playerPos);
 			//draw
 			Matrix skyW = Matrix::Translate(cameraPos) * Matrix::Scale(500.0f);
+			ground.draw(&core, vp);
 			trex.draw(&core, vp);
 			staticMesh.draw(&core, apcW, vp);
 			tree.draw(&core, treeW, vp);

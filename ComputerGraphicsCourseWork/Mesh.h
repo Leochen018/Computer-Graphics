@@ -164,3 +164,15 @@ public:
 	void draw(Core* core, Matrix& world, Matrix& vp);
 	void release() { textures.release(); }
 };
+class Ground
+{
+public:
+	Mesh mesh;
+	PSOManager psos;
+	Shader* shader = nullptr;
+	int textureOffset = 0;
+
+	void init(Core* core, TextureManager* textures, ShaderManager* shaders,
+		const std::string& folder, float size, float tiles);
+	void draw(Core* core, Matrix& vp);
+};

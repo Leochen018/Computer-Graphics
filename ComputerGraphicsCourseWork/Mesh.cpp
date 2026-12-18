@@ -535,3 +535,39 @@ void Skybox::draw(Core* core, Matrix& world, Matrix& vp)
 	shader->updateTexturePS(core, "faces", textures.heapOffset);   // one SRV = all 6 slices
 	mesh.draw(core);                                                   // one draw call
 }
+void Ground::init(Core* core, TextureManager* textures, ShaderManager* shaders, const std::string& folder, float size, float tiles)
+{
+	float h = size * 0.5f; // centred at 0,0
+	Vec3 up(0.0f, 1.0f, 0.0f);
+	std::vector<STATIC_VERTEX> vertices;
+	vertices.push_back(addVertex(Vec3(-h, 0.0f, -h), up, 0.0f, tiles));
+	vertices.push_back(addVertex(Vec3(h, 0.0f, -h), up, tiles, tiles));
+	vertices.push_back(addVertex(Vec3(-h, 0.0f, h), up, 0.0f, 0.0f));
+	vertices.push_back(addVertex(Vec3(h, 0.0f, h), up, tiles, 0.0f));
+
+	for (int i = 0; i < 4; i++)
+	{
+		vertices[i].tangent = Vec4(1.0f, 0.0f, 0.0f, 1.0f);
+	}
+	std::vector<unsigned int> indices = { 0, 2, 1,   1, 2, 3 };   // 2 triangles
+	mesh.init(core, vertices, indices);
+
+	unsigned int albedoID = textures->load(core, folder + "ground_albedo.jpg", true);    // sRGB colour
+	unsigned int normalID = textures->load(core, folder + "ground_normal.jpg", false);   // linear data
+	textureOffset = textures->find(albedoID)->createSRV(core);
+	textures->find(normalID)->createSRV(core);
+
+	shader = shaders->load(core, "Static", "vertex_shader.txt", "pixel_shader.txt");
+	psos.createPSO(core, "Ground", shader->vertexShader, shader->pixelShader, mesh.inputLayoutDesc);
+}
+
+void Ground::draw(Core* core, Matrix& vp)
+{
+	Matrix w;  
+	psos.bind(core, "Ground");
+	shader->vsConstantBuffers[0].update("W", &w);
+	shader->vsConstantBuffers[0].update("VP", &vp);
+	shader->apply(core);
+	shader->updateTexturePS(core, "tex", textureOffset);
+	mesh.draw(core);
+}
