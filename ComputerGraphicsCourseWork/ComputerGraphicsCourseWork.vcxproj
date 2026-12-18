@@ -141,10 +141,12 @@
   <ItemGroup>
     <ClCompile Include="Mesh.cpp" />
     <ClCompile Include="Texture.cpp" />
+    <ClCompile Include="TRex.cpp" />
     <ClCompile Include="Window.cpp" />
     <ClCompile Include="WinMain.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="AnimatedModel.h" />
     <ClInclude Include="Animation.h" />
     <ClInclude Include="AnimationController.h" />
     <ClInclude Include="Core.h" />
@@ -157,11 +159,13 @@
     <ClInclude Include="stb_image.h" />
     <ClInclude Include="Texture.h" />
     <ClInclude Include="Timer.h" />
+    <ClInclude Include="Trex.h" />
     <ClInclude Include="Window.h" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="animated_vertex_shader.txt" />
     <Text Include="pixel_shader.txt" />
+    <Text Include="sky_pixel_shader.txt" />
     <Text Include="triangle_pixel_shader.txt" />
     <Text Include="triangle_vertex_shader.txt" />
     <Text Include="vertex_shader.txt" />

@@ -50,7 +50,7 @@ struct PlayerBody
 	AABB box() const
 	{
 		AABB b;
-		b.min = Vec3(position.x - halfWidth, position.y + height, position.z - halfWidth); 
+		b.min = Vec3(position.x - halfWidth, position.y, position.z - halfWidth); 
 		b.max = Vec3(position.x + halfWidth, position.y + height, position.z + halfWidth);
 		return b;
 	}
@@ -88,7 +88,7 @@ public:
 			body.grounded = true;
 		}
 	}
-	void CylinderBox(PlayerBody& body, const Vec3& centre, float radius, float height)
+	void collideCylinder(PlayerBody& body, const Vec3& centre, float radius, float height)
 	{
 		if (body.position.y >= (centre.y + height)) // check if players is above the trex or the object we are drawing a collision box for
 		{
@@ -96,12 +96,27 @@ public:
 		}
 		Vec3 away = body.position - centre;
 		away.y = 0.0f; //only comparing from above
-		float distance = away.Length();
+		float distance = away.Length(); //  distance between player and the trex
+		float minDistance = radius + body.halfWidth; // min distance the centres are allowed 
+		if (distance >= minDistance) // check if its not overlapping
+		{
+			return;
+		}
+		if (distance < 0.0001f)
+		{
+			return;
+		}
+		float overlap = minDistance - distance;
+		body.position = body.position + away.Normalize() * overlap;
 
 	}
 private:
 	void moveAxis(PlayerBody& body, int axis, float distance)
 	{
+		if (distance == 0.0f)
+		{
+			return;
+		}
 		body.position.v[axis] += distance; // v[0] = x axis v[1] = y axis. in math class 
 
 		for (const AABB& box : colliders)
@@ -114,11 +129,11 @@ private:
 			// if we  are overlapping
 			if (distance > 0)
 			{
-				body.position.v[axis] -= (playerBox.max.v[axis] - box.min.v[axis]);
+				body.position.v[axis] -= (playerBox.max.v[axis] - box.min.v[axis] + 0.001f); // fixes issues with collision with apc
 			}
 			else
 			{
-				body.position.v[axis] += (box.max.v[axis] - playerBox.min.v[axis]);
+				body.position.v[axis] += (box.max.v[axis] - playerBox.min.v[axis] + 0.001f);
 			}
 			body.velocity.v[axis] = 0.0f;
 			if (axis == 1 && distance < 0)

@@ -6,7 +6,7 @@
 class Texture
 {
 public:
-    ID3D12Resource* tex = nullptr;
+    ID3D12Resource* texture = nullptr;
     int heapOffset = 0;
     DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;   // remembered for extra SRVs
     void init(Core* core, const std::string& filename, bool srgb= true);
@@ -25,7 +25,16 @@ public:
     int heapOffset(unsigned int id);
     void release();
 };
+class TextureArray
+{
+public:
+    ID3D12Resource* textureArray = nullptr;
+    int heapOffset = 0;
+    DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+    void init(Core* core, const std::vector<std::string>& filenames, bool srgb = true);
+    void release();
 
+};
 
 //gpu manager
 

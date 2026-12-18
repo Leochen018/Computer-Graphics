@@ -27,6 +27,9 @@
     <ClCompile Include="Texture.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="TRex.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Window.h">
@@ -68,6 +71,12 @@
     <ClInclude Include="Physics.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Trex.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="AnimatedModel.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Text Include="animated_vertex_shader.txt">
@@ -83,6 +92,9 @@
       <Filter>Resource Files</Filter>
     </Text>
     <Text Include="vertex_shader.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
+    <Text Include="sky_pixel_shader.txt">
       <Filter>Resource Files</Filter>
     </Text>
   </ItemGroup>

@@ -486,3 +486,52 @@ void Sphere::init(Core* core, int rings, int segments, float radius)
 	shader.reflect(core, pixelShader, shader.psConstantBuffers);
 	psos.createPSO(core, "Sphere", vertexShader, pixelShader, mesh.inputLayoutDesc);
 }
+void Skybox::init(Core* core, ShaderManager* shaders, const std::string& folder)
+{
+
+	std::string faceSkyboxFiles[6] = { "right.png", "left.png", "up.png", "down.png", "front.png", "back.png" };
+	Vec3 forward[6] = { Vec3(1,0,0),  Vec3(-1,0,0), Vec3(0,1,0),  Vec3(0,-1,0), Vec3(0,0,1), Vec3(0,0,-1) };
+	Vec3 right[6] = { Vec3(0,0,-1), Vec3(0,0,1),  Vec3(1,0,0),  Vec3(1,0,0),  Vec3(1,0,0), Vec3(-1,0,0) };
+	Vec3 up[6] = { Vec3(0,1,0),  Vec3(0,1,0),  Vec3(0,0,-1), Vec3(0,0,1),  Vec3(0,1,0), Vec3(0,1,0) };
+
+	const float e = 0.001f;
+
+	std::vector<STATIC_VERTEX> vertices;
+	std::vector<unsigned int> indices;
+	std::vector<std::string> paths;
+
+	for (int i = 0; i < 6; i++)
+	{
+		Vec3 f = forward[i];
+		Vec3 r = right[i];
+		Vec3 u = up[i];
+		Vec3 n = forward[i] * -1.0f;
+
+		STATIC_VERTEX v0 = addVertex(f - r + u, n, e, e);       v0.tangent.w = (float)i;
+		STATIC_VERTEX v1 = addVertex(f + r + u, n, 1 - e, e);       v1.tangent.w = (float)i;
+		STATIC_VERTEX v2 = addVertex(f - r - u, n, e, 1 - e);   v2.tangent.w = (float)i;
+		STATIC_VERTEX v3 = addVertex(f + r - u, n, 1 - e, 1 - e);   v3.tangent.w = (float)i;
+		vertices.push_back(v0);
+		vertices.push_back(v1);
+		vertices.push_back(v2);
+		vertices.push_back(v3);
+
+		unsigned int b = 4 * i;
+		indices.push_back(b + 0); indices.push_back(b + 1); indices.push_back(b + 2);
+		indices.push_back(b + 2); indices.push_back(b + 1); indices.push_back(b + 3);
+		paths.push_back(folder + faceSkyboxFiles[i]);
+	}
+	mesh.init(core, vertices, indices);
+	textures.init(core, paths, true);
+	shader = shaders->load(core, "Sky", "vertex_shader.txt", "sky_pixel_shader.txt");
+	psos.createPSO(core, "Sky", shader->vertexShader, shader->pixelShader, mesh.inputLayoutDesc);
+}
+void Skybox::draw(Core* core, Matrix& world, Matrix& vp)
+{
+	psos.bind(core, "Sky");
+	shader->vsConstantBuffers[0].update("W", &world);
+	shader->vsConstantBuffers[0].update("VP", &vp);
+	shader->apply(core);
+	shader->updateTexturePS(core, "faces", textures.heapOffset);   // one SRV = all 6 slices
+	mesh.draw(core);                                                   // one draw call
+}

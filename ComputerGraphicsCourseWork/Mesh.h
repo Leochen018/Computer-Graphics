@@ -152,3 +152,15 @@ public:
 
 	void init(Core* core, int rings, int segments, float radius);
 };
+class Skybox
+{
+public:
+	Mesh mesh;
+	TextureArray textures;
+	PSOManager psos;
+	Shader* shader = nullptr;
+
+	void init(Core* core, ShaderManager* shaders, const std::string& folder);
+	void draw(Core* core, Matrix& world, Matrix& vp);
+	void release() { textures.release(); }
+};
