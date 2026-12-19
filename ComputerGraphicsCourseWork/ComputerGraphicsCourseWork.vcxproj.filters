@@ -97,6 +97,12 @@
     <Text Include="sky_pixel_shader.txt">
       <Filter>Resource Files</Filter>
     </Text>
+    <Text Include="ground_pixel_shader.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
+    <Text Include="ground_vertex_shader.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ComputerGraphicsCourseWork.rc">

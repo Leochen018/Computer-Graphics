@@ -174,5 +174,5 @@ public:
 
 	void init(Core* core, TextureManager* textures, ShaderManager* shaders,
 		const std::string& folder, float size, float tiles);
-	void draw(Core* core, Matrix& vp);
+	void draw(Core* core, Matrix& vp, Vec3& cameraPos);
 };

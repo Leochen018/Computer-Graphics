@@ -164,6 +164,8 @@
   </ItemGroup>
   <ItemGroup>
     <Text Include="animated_vertex_shader.txt" />
+    <Text Include="ground_pixel_shader.txt" />
+    <Text Include="ground_vertex_shader.txt" />
     <Text Include="pixel_shader.txt" />
     <Text Include="sky_pixel_shader.txt" />
     <Text Include="triangle_pixel_shader.txt" />

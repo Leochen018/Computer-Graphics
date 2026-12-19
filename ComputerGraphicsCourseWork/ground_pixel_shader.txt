@@ -1,0 +1,91 @@
+Texture2D tex : register(t0);         // albedo
+Texture2D normalMap : register(t1);   // normal map
+Texture2D heightMap : register(t2);   // height
+
+
+SamplerState samplerLinear : register(s0);
+
+cbuffer groundBuffer
+{
+	float3 cameraPos;                
+};
+
+static const float PI = 3.14159265f;
+static const float heightScale = 0.04f;// how deep the bumps look (0 = plain normal mapping)
+static const float minSteps = 8.0f;
+static const float maxSteps = 32.0f;
+
+
+struct PS_INPUT
+{
+	float4 Pos : SV_POSITION;
+	float3 Normal : NORMAL;
+	float4 Tangent : TANGENT;
+	float2 TexCoords : TEXCOORD0;
+	float3 WorldPos : TEXCOORD1;
+};
+
+//how far below the top surface the height map is at this UV
+float depthAt(float2 uv)
+{
+	return 1.0 - heightMap.SampleLevel(samplerLinear, uv, 0).r;
+}
+
+
+float2 parallaxOcclusion(float2 uv, float3 viewTS)
+{
+	//more steps when looking along the ground (slide 86: "need to take enough steps")
+	float numSteps = lerp(maxSteps, minSteps, saturate(viewTS.z));
+	float layerDepth = 1.0 / numSteps;
+	float2 rayStep = (viewTS.xy / max(viewTS.z, 0.05)) * heightScale * layerDepth;
+
+	float2 currentUV = uv;
+	float currentDepth = 0.0;
+	float mapDepth = depthAt(currentUV);
+
+	[loop]
+	for (int i = 0; i < (int)numSteps; i++)
+	{
+		if (currentDepth >= mapDepth)   // ray went below the surface: found the hit
+		{
+			break;
+		}
+		currentUV -= rayStep;           // move along the ray
+		currentDepth += layerDepth;     //one layer deeper
+		mapDepth = depthAt(currentUV);
+	}
+
+	//blend between the last step above and the first step below for smooth, no visible layers
+	float2 prevUV = currentUV + rayStep;
+	float after = mapDepth - currentDepth;
+	float before = depthAt(prevUV) - (currentDepth - layerDepth);
+	float weight = after / (after - before);
+	return lerp(currentUV, prevUV, weight);
+}
+
+
+float4 PS(PS_INPUT input) : SV_Target0
+{
+	float3 Nv = normalize(input.Normal);
+	float3 T = normalize(input.Tangent.xyz - Nv * dot(Nv, input.Tangent.xyz));
+	float3 B = cross(Nv, T) * input.Tangent.w;
+
+	//view direction moved into texture space
+	float3 V = normalize(cameraPos - input.WorldPos);
+	float3 viewTS = float3(dot(V, T), dot(V, B), dot(V, Nv));
+
+	//ray trace through the height map
+	//the UV to be seen
+	float2 uv = parallaxOcclusion(input.TexCoords, viewTS);
+
+	//colour + normal map + light at the shifted UV
+	float3 albedo = tex.Sample(samplerLinear, uv).rgb;
+	float3 mapN = normalMap.Sample(samplerLinear, uv).rgb * 2.0 - 1.0;
+	float3 N = normalize(mapN.x * T + mapN.y * B + mapN.z * Nv);
+
+	float3 omega_i = normalize(float3(1.0, 1.0, 0.0));
+	float3 L = float3(1.0, 1.0, 1.0);
+	float3 ambient = float3(0.5, 0.5, 0.5);
+	float3 colour = (albedo / PI) * (L * max(dot(omega_i, N), 0.0) + ambient);
+	return float4(colour, 1.0);
+}

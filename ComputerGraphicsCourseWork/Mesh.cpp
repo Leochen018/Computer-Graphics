@@ -554,19 +554,22 @@ void Ground::init(Core* core, TextureManager* textures, ShaderManager* shaders, 
 
 	unsigned int albedoID = textures->load(core, folder + "ground_albedo.jpg", true);    // sRGB colour
 	unsigned int normalID = textures->load(core, folder + "ground_normal.jpg", false);   // linear data
-	textureOffset = textures->find(albedoID)->createSRV(core);
+	unsigned int heightID = textures->load(core, folder + "ground_height.jpg", false);
+	textureOffset = textures->find(albedoID)->createSRV(core); //t0 t1 t2
 	textures->find(normalID)->createSRV(core);
+	textures->find(heightID)->createSRV(core);
 
-	shader = shaders->load(core, "Static", "vertex_shader.txt", "pixel_shader.txt");
+	shader = shaders->load(core, "Ground", "ground_vertex_shader.txt", "ground_pixel_shader.txt");
 	psos.createPSO(core, "Ground", shader->vertexShader, shader->pixelShader, mesh.inputLayoutDesc);
 }
 
-void Ground::draw(Core* core, Matrix& vp)
+void Ground::draw(Core* core, Matrix& vp, Vec3& cameraPos)
 {
 	Matrix w;  
 	psos.bind(core, "Ground");
 	shader->vsConstantBuffers[0].update("W", &w);
 	shader->vsConstantBuffers[0].update("VP", &vp);
+	shader->psConstantBuffers[0].update("cameraPos", &cameraPos);
 	shader->apply(core);
 	shader->updateTexturePS(core, "tex", textureOffset);
 	mesh.draw(core);

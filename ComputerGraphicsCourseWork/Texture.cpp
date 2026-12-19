@@ -15,30 +15,13 @@ void Texture::init(Core* core, const std::string& filename, bool srgb)
 	int width = 0;
 	int height = 0;
 	int channels = 0;
-	unsigned char* texels = stbi_load(filename.c_str(), &width, &height, &channels, 0);
-	
+	unsigned char* texels = stbi_load(filename.c_str(), &width, &height, &channels, 4);
+	channels = 4;
 	if (texels == NULL) 
 	{
 		MessageBoxA(NULL, filename.c_str(), "Texture not found", 0); return;
 	}
-	if (channels == 3) 
-	{
-		channels = 4;
-		unsigned char* texelsWithAlpha = new unsigned char[width * height * channels];
-		for (int i = 0; i < (width * height); i++) {
-			texelsWithAlpha[i * 4] = texels[i * 3];
-			texelsWithAlpha[(i * 4) + 1] = texels[(i * 3) + 1];
-			texelsWithAlpha[(i * 4) + 2] = texels[(i * 3) + 2];
-			texelsWithAlpha[(i * 4) + 3] = 255;
-		}
-		// Initialize texture using width, height, channels, and texelsWithAlpha
-		upload(core, width, height, channels, texelsWithAlpha);
-		delete[] texelsWithAlpha;
-	}
-	else {
-		// Initialize texture using width, height, channels, and texels
-		upload(core, width, height, channels, texels);
-	}
+	upload(core, width, height, channels, texels);
 	stbi_image_free(texels);
 }
 void Texture::upload(Core* core, int width, int height, int channels, void* data)
